@@ -1,0 +1,2 @@
+export const SITE_URL=process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+export const PERSON={"name": "Sujithkumar P", "jobTitle": "Full Stack Developer", "email": "sujithvignesh169791@gmail.com", "sameAs": ["https://www.linkedin.com/in/sujith-kumar-a97241307", "https://github.com/sujithvignesh169791-arch"]};
