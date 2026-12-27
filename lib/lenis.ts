@@ -24,7 +24,10 @@ export function headerOffset() {
   return Number.isFinite(px) ? px : 104;
 }
 
-/** Scroll to an in-page target, stopping clear of the header. */
+/** Scroll to an in-page target, stopping clear of the header.
+ *  Handles elements held inside sticky Scene containers by computing their
+ *  natural document offset inside <main>, so jumping UP from a lower section
+ *  still lands accurately instead of reading the stuck viewport top (0). */
 export function scrollToHash(hash: string) {
   if (typeof document === "undefined") return;
 
@@ -34,15 +37,38 @@ export function scrollToHash(hash: string) {
 
   const lenis = getLenis();
 
+  let scrollYTarget: number | HTMLElement | null = target as HTMLElement | null;
+  let offset = -headerOffset();
+
+  if (target) {
+    const hold = target.closest("[data-scene]") as HTMLElement | null;
+    if (hold && getComputedStyle(hold).position === "sticky") {
+      const main = hold.parentElement;
+      if (main) {
+        let y = main.getBoundingClientRect().top + window.scrollY;
+        for (const child of Array.from(main.children)) {
+          if (child === hold) break;
+          y += (child as HTMLElement).getBoundingClientRect().height;
+        }
+        scrollYTarget = y;
+        offset = 0;
+      }
+    }
+  }
+
   if (lenis) {
     if (toTop) lenis.scrollTo(0, { duration: 1.1 });
-    else lenis.scrollTo(target as HTMLElement, { offset: -headerOffset(), duration: 1.1 });
+    else if (typeof scrollYTarget === "number") lenis.scrollTo(scrollYTarget, { duration: 1.1 });
+    else lenis.scrollTo(scrollYTarget as HTMLElement, { offset, duration: 1.1 });
   } else {
     /* reduced motion / no Lenis — scroll-margin-top in globals.css
        keeps the landing position correct here too */
     if (toTop) window.scrollTo({ top: 0 });
-    else (target as HTMLElement).scrollIntoView();
+    else if (typeof scrollYTarget === "number") window.scrollTo({ top: scrollYTarget });
+    else (scrollYTarget as HTMLElement).scrollIntoView();
   }
 
-  if (hash && hash !== "#") history.pushState(null, "", hash);
+  if (hash && hash !== "#" && window.location.hash !== hash) {
+    history.pushState(null, "", hash);
+  }
 }

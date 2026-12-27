@@ -8,17 +8,15 @@
  */
 
 import { useEffect, useRef } from "react";
-import { gsap, ScrollTrigger, prefersReducedMotion, EASE } from "@/lib/gsap";
+import Link from "next/link";
+import Image from "next/image";
+import { gsap, ScrollTrigger, EASE } from "@/lib/gsap";
 import { sceneScrub } from "@/lib/scene";
 import { PROJECTS } from "@/content/projects";
 import styles from "./Work.module.css";
 import { useLang, L } from "@/lib/i18n";
 
 const SPREAD = 330; /* px between card centers on the arc */
-/* Scroll px per card. With 14 projects this is the page's longest pin, so
-   the step is kept tight — enough for each card to land at centre, without
-   turning the section into a corridor. */
-const PIN_PER_CARD = 210;
 
 /* two-digit counter — the collection is past nine projects */
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -33,7 +31,7 @@ export default function Work() {
 
     const mm = gsap.matchMedia();
 
-    mm.add("(min-width: 1101px) and (prefers-reduced-motion: no-preference)", () => {
+    mm.add("(min-width: 1001px) and (prefers-reduced-motion: no-preference)", () => {
       const cards = gsap.utils.toArray<HTMLElement>(`.${styles.card}`);
       const counter = el.querySelector<HTMLElement>(`.${styles.count}`);
       const dots = gsap.utils.toArray<HTMLElement>(`.${styles.dot}`);
@@ -83,7 +81,7 @@ export default function Work() {
         ease: EASE.outExpo,
         stagger: 0.09,
         immediateRender: false,
-        scrollTrigger: { trigger: el, start: "top 70%" },
+        scrollTrigger: { trigger: el, start: "top 98%", once: true },
       });
 
       return () => st.kill();
@@ -120,7 +118,7 @@ export default function Work() {
         <div className={styles.track}>
           {PROJECTS.map((p, i) => (
             <article className={styles.card} key={p.slug} style={{ zIndex: 100 - i }}>
-              <a className={styles.inner} href={`/work/${p.slug}`}>
+              <Link className={styles.inner} href={`/work/${p.slug}`}>
                 <div
                   className={styles.cover}
                   style={
@@ -131,21 +129,23 @@ export default function Work() {
                 >
                   {p.cover?.src && p.cover.variant === "photo" ? (
                     /* his own capture of the built site — full-bleed */
-                    <img
+                    <Image
                       className={styles.coverPhoto}
                       src={p.cover.src}
                       alt={p.coverLabel}
+                      fill
+                      sizes="(max-width: 1000px) 82vw, 300px"
                       style={p.cover.focus ? { objectPosition: p.cover.focus } : undefined}
-                      loading="lazy"
                     />
                   ) : p.cover?.src ? (
                     /* verified brand mark, sized by its true aspect ratio */
-                    <img
+                    <Image
                       className={styles.coverBrand}
                       src={p.cover.src}
                       alt={p.coverLabel}
+                      width={200}
+                      height={200}
                       style={{ aspectRatio: p.cover.aspect ?? 1 }}
-                      loading="lazy"
                     />
                   ) : p.cover?.mark ? (
                     <span className={styles.coverMark} aria-label={p.coverLabel}>
@@ -171,7 +171,7 @@ export default function Work() {
                     </span>
                   </div>
                 </div>
-              </a>
+              </Link>
               {/* verified destination — a sibling of the card link, so the
                   anchors never nest; sits over the cover's top-right. Live
                   site wins when a project has both. */}
@@ -180,7 +180,7 @@ export default function Work() {
                   className={styles.siteChip}
                   href={p.site ? p.site.url : p.repo}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   aria-label={`${p.site ? p.site.label : "GitHub"} ↗`}
                 >
                   {p.site ? p.site.label : "GitHub"} <i aria-hidden="true">↗</i>

@@ -23,16 +23,13 @@
  */
 
 import { useEffect, useRef } from "react";
+import Image from "next/image";
 import { gsap, ScrollTrigger, EASE } from "@/lib/gsap";
 import { getLenis } from "@/lib/lenis";
 import { sceneScrub } from "@/lib/scene";
 import { CERTS } from "@/content/certifications";
 import styles from "./Certifications.module.css";
 import { useLang, L } from "@/lib/i18n";
-
-/* scroll length per credential — see the note in Experience.tsx: the pinned
-   sections are kept tight so the page never feels locked */
-const STEP_VH = 0.7;
 
 /* ---------- the movement model ----------
  *   RIGHT  →  CENTER  →  BACKGROUND
@@ -137,13 +134,38 @@ export default function Certifications() {
       /* scroll → target → interpolation → transforms */
       let target = 0;
       let current = 0;
+      let settled = true;
+      let running = false;
+
       const tick = (_t: number, dt: number) => {
+        if (Math.abs(target - current) < 0.0005) {
+          if (!settled) {
+            current = target;
+            place(current);
+            settled = true;
+          }
+          return;
+        }
+        settled = false;
         const f = Math.min(dt / 1000, 0.05);
         current += (target - current) * Math.min(f * 9, 1);
         place(current);
       };
-      gsap.ticker.add(tick);
       place(0);
+
+      const io = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting && !running) {
+            gsap.ticker.add(tick);
+            running = true;
+          } else if (!entry.isIntersecting && running) {
+            gsap.ticker.remove(tick);
+            running = false;
+          }
+        },
+        { rootMargin: "120px" }
+      );
+      io.observe(el);
 
       /* The Scene's sticky hold already pins this section, so no `pin` here —
          this trigger only reads progress across the scene's runway. */
@@ -152,7 +174,11 @@ export default function Certifications() {
         scrub: 0.5,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
-          target = self.progress * (n - 1);
+          const next = self.progress * (n - 1);
+          if (Math.abs(next - target) > 0.0001) {
+            target = next;
+            settled = false;
+          }
         },
       });
 
@@ -160,7 +186,7 @@ export default function Certifications() {
       const handlers: Array<[HTMLElement, () => void]> = [];
       panels.forEach((pnl, i) => {
         const h = () => {
-          const y = st.start + (i / (n - 1)) * (st.end - st.start);
+          const y = st.start + (i / Math.max(1, n - 1)) * (st.end - st.start);
           const lenis = getLenis();
           if (lenis) lenis.scrollTo(y, { duration: 1 });
           else window.scrollTo({ top: y, behavior: "smooth" });
@@ -183,7 +209,8 @@ export default function Certifications() {
       });
 
       return () => {
-        gsap.ticker.remove(tick);
+        if (running) gsap.ticker.remove(tick);
+        io.disconnect();
         st.kill();
         handlers.forEach(([e2, h]) => e2.removeEventListener("click", h));
         el.classList.remove(styles.deckMode);
@@ -242,9 +269,11 @@ export default function Certifications() {
                 <div className={styles.issuerRow}>
                   {c.logo ? (
                     <span className={styles.logoPlate}>
-                      <img
+                      <Image
                         src={c.logo.src}
                         alt={c.issuer ?? ""}
+                        width={120}
+                        height={44}
                         style={{ aspectRatio: c.logo.aspect }}
                       />
                     </span>
@@ -299,7 +328,7 @@ export default function Certifications() {
                         className={styles.verifyLink}
                         href={c.credentialUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                       >
                         {t("cert.verify")}
                       </a>

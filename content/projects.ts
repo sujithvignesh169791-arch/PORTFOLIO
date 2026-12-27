@@ -114,7 +114,6 @@ export const PROJECTS: Project[] = [
       "ink": "light",
       "mark": "AI Monk"
     },
-    "repo": "https://github.com/sujithvignesh169791-arch/figma-site",
     "study": {
       "role": "Developer",
       "timeline": "Project",

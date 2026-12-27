@@ -23,6 +23,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { sceneScrub } from "@/lib/scene";
 import styles from "./TunnelIntro.module.css";
@@ -42,15 +43,14 @@ const LINE_COLOR = "#9a9aa0";
 const COLORS = ["#FF6A00", "#AB54F7", "#FF2E0F", "#0072E3", "#00AA3C", "#FFB200"];
 
 const IMAGES = [
-  "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/f8b3688c-11d0-425c-0b6f-66f133322c00/w=800",
-  "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/c083d83a-f5a4-4434-989f-4eaa9bbe7500/w=800",
-  "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/12e8b0be-f114-4134-1ab7-53116bfc2800/w=800",
-  "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/b14ae2a2-1116-4a7f-0a18-1d74c4a46f00/w=800",
-  "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/babdb603-8b5b-4520-58d6-240a34463c00/w=800",
+  "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/f8b3688c-11d0-425c-0b6f-66f133322c00/w=400",
+  "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/c083d83a-f5a4-4434-989f-4eaa9bbe7500/w=400",
+  "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/12e8b0be-f114-4134-1ab7-53116bfc2800/w=400",
+  "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/b14ae2a2-1116-4a7f-0a18-1d74c4a46f00/w=400",
+  "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/babdb603-8b5b-4520-58d6-240a34463c00/w=400",
 ];
 
 /* ---------- journey design ---------- */
-const JOURNEY_VIEWPORTS = 5.5; /* pinned scroll length */
 const STAGES = 6; /* progress rail: 01 … 06 */
 const TRAVEL_UNITS = 1050; /* total tunnel travel across the journey */
 const TRAVEL_CURVE = 1.35; /* ease-in: the journey accelerates toward its climax */
@@ -82,22 +82,21 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
 
     /* mobile density reduction */
     const GRID = compact ? 3 : 4;
-    const NUM_SEGMENTS = compact ? 11 : 15;
+    const NUM_SEGMENTS = compact ? 8 : 13;
     const FOG_FAR = NUM_SEGMENTS * SEGMENT_DEPTH * 0.95;
-    const DPR_CAP = compact ? 1.5 : 2;
+    const DPR_CAP = compact ? 1 : 1.5;
 
     /* ================= renderer / scene ================= */
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         canvas,
-        antialias: true,
+        antialias: !compact,
         alpha: false,
         powerPreference: "high-performance",
       });
     } catch {
-      setWebglOk(false);
-      document.body.classList.remove("intro-active");
+      requestAnimationFrame(() => setWebglOk(false));
       return;
     }
     renderer.setPixelRatio(Math.min(DPR_CAP, window.devicePixelRatio || 1));
@@ -127,27 +126,54 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
     const colorMats = COLORS.map(
       (hex) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex), side: THREE.DoubleSide })
     );
-    const imageMats = IMAGES.map((url) => {
-      const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, side: THREE.DoubleSide });
-      loader.load(
-        url,
-        (tex) => {
-          if (!alive) {
-            tex.dispose();
-            return;
+    const makeFallbackTex = (hex: string) => {
+      const c = document.createElement("canvas");
+      c.width = 64;
+      c.height = 64;
+      const g = c.getContext("2d");
+      if (g) {
+        const grad = g.createLinearGradient(0, 0, 64, 64);
+        grad.addColorStop(0, hex);
+        grad.addColorStop(1, "#141418");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 64);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const imageMats = IMAGES.map(
+      () => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, side: THREE.DoubleSide })
+    );
+
+    const loadTimer = window.setTimeout(() => {
+      if (!alive) return;
+      imageMats.forEach((mat, idx) => {
+        loader.load(
+          IMAGES[idx],
+          (tex) => {
+            if (!alive) {
+              tex.dispose();
+              return;
+            }
+            tex.minFilter = THREE.LinearFilter;
+            tex.generateMipmaps = false;
+            tex.colorSpace = THREE.SRGBColorSpace;
+            mat.map = tex;
+            mat.needsUpdate = true;
+            fading.push(mat);
+          },
+          undefined,
+          () => {
+            if (!alive) return;
+            mat.map = makeFallbackTex(COLORS[idx % COLORS.length]);
+            mat.needsUpdate = true;
+            fading.push(mat);
           }
-          tex.minFilter = THREE.LinearFilter;
-          tex.generateMipmaps = false;
-          tex.colorSpace = THREE.SRGBColorSpace;
-          mat.map = tex;
-          mat.needsUpdate = true;
-          fading.push(mat);
-        },
-        undefined,
-        () => {}
-      );
-      return mat;
-    });
+        );
+      });
+    }, 450);
 
     /* ================= geometry ================= */
     const hw = TUNNEL_WIDTH / 2;
@@ -161,26 +187,44 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
       new THREE.LineCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -SEGMENT_DEPTH)),
       1,
       LINE_RADIUS,
-      8
+      4
     );
     const geoTubeX = new THREE.TubeGeometry(
       new THREE.LineCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(TUNNEL_WIDTH, 0, 0)),
       1,
       LINE_RADIUS,
-      8
+      4
     );
     const geoTubeY = new THREE.TubeGeometry(
       new THREE.LineCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, TUNNEL_HEIGHT, 0)),
       1,
       LINE_RADIUS,
-      8
+      4
     );
 
-    const tube = (geo: THREE.BufferGeometry, x: number, y: number, z = 0) => {
-      const m = new THREE.Mesh(geo, lineMaterial);
-      m.position.set(x, y, z);
-      return m;
+    /* Merge all grid tubes of a segment into a single BufferGeometry (1 draw call vs 24). */
+    const tubeParts: THREE.BufferGeometry[] = [];
+    const addTubePart = (geo: THREE.BufferGeometry, x: number, y: number, z = 0) => {
+      const g = geo.clone();
+      g.translate(x, y, z);
+      tubeParts.push(g);
     };
+    for (let i = 0; i <= GRID; i++) {
+      const x = -hw + i * colW;
+      addTubePart(geoTubeZ, x, -hh);
+      addTubePart(geoTubeZ, x, hh);
+    }
+    for (let i = 1; i < GRID; i++) {
+      const y = -hh + i * rowH;
+      addTubePart(geoTubeZ, -hw, y);
+      addTubePart(geoTubeZ, hw, y);
+    }
+    addTubePart(geoTubeX, -hw, -hh);
+    addTubePart(geoTubeX, -hw, hh);
+    addTubePart(geoTubeY, -hw, -hh);
+    addTubePart(geoTubeY, hw, -hh);
+    const mergedGridGeo = mergeGeometries(tubeParts, false);
+    tubeParts.forEach((g) => g.dispose());
 
     const SLOTS: { geo: THREE.BufferGeometry; pos: THREE.Vector3; rot: THREE.Euler }[] = [];
     {
@@ -224,20 +268,7 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
     function createSegment(z: number) {
       const group = new THREE.Group();
       group.position.z = z;
-      for (let i = 0; i <= GRID; i++) {
-        const x = -hw + i * colW;
-        group.add(tube(geoTubeZ, x, -hh));
-        group.add(tube(geoTubeZ, x, hh));
-      }
-      for (let i = 1; i < GRID; i++) {
-        const y = -hh + i * rowH;
-        group.add(tube(geoTubeZ, -hw, y));
-        group.add(tube(geoTubeZ, hw, y));
-      }
-      group.add(tube(geoTubeX, -hw, -hh));
-      group.add(tube(geoTubeX, -hw, hh));
-      group.add(tube(geoTubeY, -hw, -hh));
-      group.add(tube(geoTubeY, hw, -hh));
+      group.add(new THREE.Mesh(mergedGridGeo, lineMaterial));
 
       const slabs: THREE.Mesh[] = SLOTS.map((slot) => {
         const m = new THREE.Mesh(slot.geo, colorMats[0]);
@@ -260,16 +291,21 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
     }
 
     /* ================= typography mask ================= */
-    const buildMask = () => {
+    let maskW = 0;
+    let maskH = 0;
+
+    const buildMask = (force = false) => {
       const w = Math.max(1, frame.clientWidth);
       const h = Math.max(1, frame.clientHeight);
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (!force && Math.abs(w - maskW) < 2 && Math.abs(h - maskH) < 2) return;
+      maskW = w;
+      maskH = h;
+      const dpr = 1;
       const m = document.createElement("canvas");
       m.width = Math.floor(w * dpr);
       m.height = Math.floor(h * dpr);
       const ctx = m.getContext("2d");
       if (!ctx) return;
-      ctx.scale(dpr, dpr);
       const family = getComputedStyle(document.body).fontFamily || "Inter, sans-serif";
       let size = h * 0.62;
       ctx.font = `900 ${size}px ${family}`;
@@ -305,23 +341,37 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
     ro.observe(frame);
     resize();
     document.fonts?.ready?.then(() => {
-      if (alive) buildMask();
+      if (alive) buildMask(true);
     });
+
+    const disposeScene = () => {
+      window.clearTimeout(loadTimer);
+      mergedGridGeo.dispose();
+      geoFloor.dispose();
+      geoWall.dispose();
+      geoTubeZ.dispose();
+      geoTubeX.dispose();
+      geoTubeY.dispose();
+      for (const m of colorMats) m.dispose();
+      for (const m of imageMats) {
+        m.map?.dispose();
+        m.dispose();
+      }
+      lineMaterial.dispose();
+      renderer.dispose();
+    };
 
     /* ================= reduced motion: one static frame, no pin ================= */
     if (reduced) {
       renderer.render(scene, camera);
-      document.body.classList.remove("intro-active");
       return () => {
         alive = false;
         ro.disconnect();
-        renderer.dispose();
+        disposeScene();
       };
     }
 
     /* ================= journey state ================= */
-    document.body.classList.add("intro-active");
-
     let progress = 0; /* pin progress, scrub-smoothed by ScrollTrigger */
     let scrollPos = 0; /* travel, lerped toward target — the inertia layer */
     let idle = 0;
@@ -346,16 +396,26 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
     frame.addEventListener("pointermove", onPointerMove);
     frame.addEventListener("pointerleave", onPointerLeave);
 
-    /* ================= render loop ================= */
-    let raf = 0;
-    let last = 0;
+    /* ================= render loop (synced with gsap.ticker) ================= */
     let running = false;
+    let idleAccum = 0;
+    const idleStepMs = compact ? 66 : 42;
 
-    const animate = (now: number) => {
+    const tick = (_t: number, deltaMs: number) => {
       if (!alive || !running) return;
-      raf = requestAnimationFrame(animate);
-      const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
-      last = now;
+
+      /* Gentle idle drift before first scroll/pointer interaction to keep
+         initial boot main-thread load low; ramps straight to 60fps on interaction. */
+      const activeMotion = progress > 0.0005 || Math.abs(mx) > 0.01 || Math.abs(my) > 0.01 || fading.length > 0;
+      let dt = Math.min(deltaMs / 1000, 1 / 30);
+      if (!activeMotion) {
+        idleAccum += deltaMs;
+        if (idleAccum < idleStepMs) return;
+        dt = Math.min(idleAccum / 1000, 0.1);
+        idleAccum = 0;
+      } else {
+        idleAccum = 0;
+      }
 
       /* travel: eased journey mapping + idle drift, then the inertia lerp */
       idle += IDLE_DRIFT * dt;
@@ -416,12 +476,12 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
     const startLoop = () => {
       if (running) return;
       running = true;
-      last = 0;
-      raf = requestAnimationFrame(animate);
+      gsap.ticker.add(tick);
     };
     const stopLoop = () => {
+      if (!running) return;
       running = false;
-      cancelAnimationFrame(raf);
+      gsap.ticker.remove(tick);
     };
     startLoop();
 
@@ -434,8 +494,6 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
       invalidateOnRefresh: true,
       onUpdate: (self) => {
         progress = self.progress;
-        /* nav returns as the hero arrives */
-        document.body.classList.toggle("intro-active", self.progress < 0.94);
         /* progress rail */
         const stage = Math.min(STAGES, 1 + Math.floor(self.progress * STAGES));
         if (stage !== stageShown && stageEl) {
@@ -445,7 +503,6 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
         if (fillEl) fillEl.style.transform = `scaleX(${self.progress.toFixed(4)})`;
       },
       onLeave: () => {
-        document.body.classList.remove("intro-active");
         stopLoop();
       },
       onEnterBack: () => {
@@ -460,19 +517,7 @@ export default function TunnelIntro({ text = "SUJITH" }: { text?: string }) {
       ro.disconnect();
       frame.removeEventListener("pointermove", onPointerMove);
       frame.removeEventListener("pointerleave", onPointerLeave);
-      document.body.classList.remove("intro-active");
-      geoFloor.dispose();
-      geoWall.dispose();
-      geoTubeZ.dispose();
-      geoTubeX.dispose();
-      geoTubeY.dispose();
-      for (const m of colorMats) m.dispose();
-      for (const m of imageMats) {
-        m.map?.dispose();
-        m.dispose();
-      }
-      lineMaterial.dispose();
-      renderer.dispose();
+      disposeScene();
     };
   }, [text]);
 

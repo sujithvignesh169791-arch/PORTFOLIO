@@ -57,7 +57,7 @@
   margin-bottom: 12px;
 }
 .eyebrow span {
-  color: var(--accent);
+  color: var(--accent-dark);
   letter-spacing: 0.05em;
 }
 .eyebrow::after {
@@ -186,20 +186,23 @@
   align-items: stretch;
   /* placement adapts per company — dense panels drop the mark underneath */
 }
+.deckMode .detailCol {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.36s ease, transform 0.5s var(--ease-out-expo);
+  pointer-events: none;
+}
 .logoBelow {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr auto;
   gap: clamp(14px, 2vh, 24px);
   min-height: 0;
   overflow: hidden; /* content clips inside the panel, never spills past it */
-  opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 0.36s ease, transform 0.5s var(--ease-out-expo);
-  pointer-events: none;
 }
 .on .detailCol {
   opacity: 1;
   transform: none;
+  pointer-events: auto;
   transition-delay: 0.14s;
 }
 
@@ -324,7 +327,7 @@
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  opacity: 0.62;
+  opacity: 0.8;
   margin-bottom: 8px;
 }
 .lblGap {

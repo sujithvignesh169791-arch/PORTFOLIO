@@ -28,6 +28,7 @@
  */
 
 import { useEffect, useRef } from "react";
+import Image from "next/image";
 import { gsap, prefersReducedMotion } from "@/lib/gsap";
 import { TOOLS } from "@/content/stack";
 import styles from "./DesignStack.module.css";
@@ -258,6 +259,8 @@ export default function DesignStack() {
     };
   }, []);
 
+  const categoriesCount = new Set(TOOLS.map((tool) => tool.group)).size;
+
   return (
     <section className={styles.section} id="stack" ref={root}>
       <div className={styles.glowA} aria-hidden="true" />
@@ -276,29 +279,29 @@ export default function DesignStack() {
             {t("stack.lede")}
           </p>
           <p className={styles.count}>
-            {TOOLS.length} {t("stack.count")} · <span>4</span> {t("stack.disciplines")}
+            {TOOLS.length} {t("stack.count")} · <span>{categoriesCount}</span> {t("stack.disciplines")}
           </p>
         </div>
 
         {/* orbiting cards — a real list, so screen readers get the full set */}
         <ul className={styles.orbit}>
-          {TOOLS.map((t) => (
-            <li className={styles.card} key={t.name}>
+          {TOOLS.map((tool) => (
+            <li className={styles.card} key={tool.name}>
               <span className={styles.face}>
                 <span className={styles.mark}>
-                  {t.src ? (
-                    <img src={t.src} alt="" aria-hidden="true" />
+                  {tool.src ? (
+                    <Image src={tool.src} alt="" width={28} height={28} aria-hidden="true" />
                   ) : (
                     <span
                       className={styles.mono}
-                      style={{ color: t.color, background: `${t.color}14` }}
+                      style={{ color: tool.color, background: `${tool.color}14` }}
                       aria-hidden="true"
                     >
-                      {t.mono}
+                      {tool.mono}
                     </span>
                   )}
                 </span>
-                <span className={styles.name}>{t.name}</span>
+                <span className={styles.name}>{tool.name}</span>
               </span>
             </li>
           ))}

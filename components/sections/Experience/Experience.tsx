@@ -18,6 +18,7 @@
  */
 
 import { useEffect, useRef } from "react";
+import Image from "next/image";
 import { gsap, ScrollTrigger, EASE } from "@/lib/gsap";
 import { getLenis } from "@/lib/lenis";
 import { sceneScrub } from "@/lib/scene";
@@ -25,11 +26,6 @@ import { ROLES } from "@/content/experience";
 import styles from "./Experience.module.css";
 import { useLang, L } from "@/lib/i18n";
 
-/* Scroll length per board. Kept deliberately short: Work, Experience and
-   Credentials are three pinned set-pieces in a row, so each one holds only as
-   long as its own interaction needs — the page reads as cinematic beats
-   rather than one long locked stretch. */
-const STEP_VH = 0.62;
 const DEPTH = 3; /* panels rendered behind the active one — depth/context */
 
 /* Stack geometry (px). NOTE: the stage's rotateX turns part of each board's
@@ -107,13 +103,38 @@ export default function Experience() {
       /* ---- scroll → target → interpolation → transforms ---- */
       let target = 0;
       let current = 0;
+      let settled = true;
+      let running = false;
+
       const tick = (_t: number, dt: number) => {
+        if (Math.abs(target - current) < 0.0005) {
+          if (!settled) {
+            current = target;
+            place(current);
+            settled = true;
+          }
+          return;
+        }
+        settled = false;
         const f = Math.min(dt / 1000, 0.05);
         current += (target - current) * Math.min(f * 9, 1);
         place(current);
       };
-      gsap.ticker.add(tick);
       place(0);
+
+      const io = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting && !running) {
+            gsap.ticker.add(tick);
+            running = true;
+          } else if (!entry.isIntersecting && running) {
+            gsap.ticker.remove(tick);
+            running = false;
+          }
+        },
+        { rootMargin: "120px" }
+      );
+      io.observe(el);
 
       /* the Scene's sticky hold does the pinning; this only reads progress */
       const st = ScrollTrigger.create({
@@ -121,7 +142,11 @@ export default function Experience() {
         scrub: 0.5,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
-          target = self.progress * (n - 1);
+          const next = self.progress * (n - 1);
+          if (Math.abs(next - target) > 0.0001) {
+            target = next;
+            settled = false;
+          }
         },
       });
 
@@ -167,7 +192,8 @@ export default function Experience() {
       });
 
       return () => {
-        gsap.ticker.remove(tick);
+        if (running) gsap.ticker.remove(tick);
+        io.disconnect();
         st.kill();
         el.removeEventListener("pointermove", onMove);
         handlers.forEach(([elm, h]) => elm.removeEventListener("click", h));
@@ -276,7 +302,7 @@ export default function Experience() {
                       {/* not lazy: five marks totalling ~17KB, and lazy
                           loading never triggers reliably inside a
                           3D-transformed panel — it just risks pop-in */}
-                      <img src={r.logo.src} alt={`${r.company} logo`} />
+                      <Image src={r.logo.src} alt={`${r.company} logo`} width={132} height={132} />
                     </span>
                   ) : (
                     /* no official file supplied yet — typographic stand-in */
@@ -293,7 +319,7 @@ export default function Experience() {
 
       <div className={styles.foot}>
         <span className={styles.count}>01 / 0{ROLES.length}</span>
-        <div className={styles.nav} role="list">
+        <div className={styles.nav} aria-label="Experience items">
           {ROLES.map((r) => (
             <button className={styles.navItem} key={r.company} type="button">
               <i style={{ background: r.color }} />

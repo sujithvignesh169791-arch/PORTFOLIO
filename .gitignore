@@ -1,4 +1,21 @@
+# Dependencies
 node_modules/
+
+# Next.js build outputs
 .next/
-*.tsbuildinfo
+out/
+next-env.d.ts
+
+# Environment files
 .env*
+
+# Logs & TypeScript build cache
+*.log
+*.tsbuildinfo
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.tmp
+*.temp
+*.zip

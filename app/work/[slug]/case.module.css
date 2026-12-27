@@ -60,7 +60,7 @@
   font-weight: 800;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-dark);
 }
 .title {
   margin-top: 16px;
@@ -136,7 +136,7 @@
   line-height: 1;
 }
 .siteLink {
-  color: var(--accent);
+  color: var(--accent-dark);
   transition: opacity 0.25s ease;
 }
 .siteLink:hover {
@@ -198,11 +198,11 @@
 .stepN {
   font-size: 13px;
   font-weight: 900;
-  color: var(--accent);
+  color: var(--accent-dark);
   min-width: 26px;
   padding-top: 2px;
 }
-.step h3 {
+.step h2 {
   font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -224,7 +224,7 @@
   border-left: 3px solid var(--accent);
   padding: 4px 0 4px 24px;
 }
-.decision h3 {
+.decision h2 {
   font-size: 18px;
   font-weight: 800;
   letter-spacing: -0.01em;

@@ -11,7 +11,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-top: 96px;
+  padding-top: clamp(74px, 9vh, 96px);
 }
 
 /* ---------- ambient composition ---------- */
@@ -76,7 +76,7 @@
 .head {
   text-align: center;
   z-index: 5;
-  padding: 20px 24px 0;
+  padding: clamp(10px, 1.8vh, 20px) 24px 0;
 }
 /* plain eyebrow — no pill, no box; the headline owns the stage */
 .kicker {
@@ -88,9 +88,9 @@
 }
 
 .h1 {
-  margin-top: 22px;
+  margin-top: clamp(10px, 1.8vh, 22px);
   font-weight: 900;
-  font-size: clamp(46px, 6.6vw, 100px);
+  font-size: clamp(42px, min(6.4vw, 8.6vh), 100px);
   letter-spacing: -0.035em;
   line-height: 1.02;
 }
@@ -108,7 +108,7 @@
 }
 
 .sub {
-  margin: 22px auto 0;
+  margin: clamp(10px, 1.6vh, 22px) auto 0;
   max-width: 560px;
   font-size: 15.5px;
   line-height: 1.65;
@@ -119,7 +119,7 @@
   display: flex;
   gap: 10px;
   justify-content: center;
-  margin-top: 26px;
+  margin-top: clamp(14px, 2vh, 26px);
 }
 .play {
   font-size: 9px;
@@ -130,12 +130,12 @@
 .stageRow {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr minmax(420px, 600px) 1fr;
+  grid-template-columns: 1fr minmax(380px, 600px) 1fr;
   align-items: end;
   max-width: 1400px;
   width: 100%;
   margin: 0 auto;
-  padding: 30px 44px 0;
+  padding: clamp(14px, 2.4vh, 30px) 44px 0;
   min-height: 0;
   z-index: 1;
 }
@@ -143,8 +143,8 @@
 .side {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding-bottom: 76px;
+  gap: clamp(14px, 2.2vh, 24px);
+  padding-bottom: clamp(24px, 6vh, 76px);
   z-index: 5;
 }
 .sideL {
@@ -209,27 +209,27 @@
   justify-content: center;
   align-items: flex-end;
   height: 100%;
-  min-height: 480px;
-  padding-bottom: 24px;
+  min-height: 0;
+  padding-bottom: clamp(10px, 2vh, 24px);
 }
 .arch {
   position: absolute;
-  bottom: 24px;
+  bottom: clamp(10px, 2vh, 24px);
   left: 50%;
   transform: translateX(-50%);
   width: min(450px, 78%);
-  height: min(88%, 540px);
+  height: min(88%, clamp(220px, 41vh, 540px));
   background: #f4f4f5;
   border-radius: 320px 320px 26px 26px;
   z-index: 1;
 }
 .archLine {
   position: absolute;
-  bottom: 38px;
+  bottom: clamp(22px, 3vh, 38px);
   left: 50%;
   transform: translateX(-50%) translateX(-16px);
   width: min(450px, 78%);
-  height: min(88%, 540px);
+  height: min(88%, clamp(220px, 41vh, 540px));
   border: 1.2px solid #e6e6e8;
   border-radius: 320px 320px 26px 26px;
   z-index: 0;
@@ -239,91 +239,12 @@
   position: relative;
   z-index: 3;
   width: auto;
-  height: min(54vh, 520px);
+  height: clamp(210px, 38vh, 520px);
   max-width: 92%;
   object-fit: contain;
   object-position: bottom;
   filter: drop-shadow(0 36px 58px rgba(20, 20, 20, 0.17));
   will-change: transform;
-}
-
-/* ---------- chip rails — larger, legible ---------- */
-.chipLayer {
-  position: absolute;
-  inset: 0 0 24px 0;
-  z-index: 4;
-  pointer-events: none;
-}
-.chip {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 62px;
-  height: 62px;
-  background: #fff;
-  border: 1px solid rgba(20, 20, 20, 0.05);
-  border-radius: 18px;
-  box-shadow: 0 14px 34px -8px rgba(20, 20, 20, 0.15);
-  will-change: transform;
-  pointer-events: auto;
-  transition: scale var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur-fast) ease;
-}
-.chip:hover {
-  scale: 1.12;
-  box-shadow: 0 20px 44px -8px rgba(20, 20, 20, 0.23);
-}
-.chip img {
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-}
-.chipWide {
-  width: auto;
-  padding: 0 18px;
-}
-.chipWide img {
-  width: auto;
-  height: 24px;
-}
-
-/* ---------- script annotations ---------- */
-.annot {
-  position: absolute;
-  left: -14%;
-  top: -4%;
-  z-index: 5;
-  font-family: var(--font-script), cursive;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--ink-2);
-  rotate: -4deg;
-  text-align: left;
-  pointer-events: none;
-}
-.annot b {
-  color: var(--accent);
-}
-.stackLabel {
-  position: absolute;
-  right: -12%;
-  top: -6%;
-  z-index: 5;
-  font-family: var(--font-script), cursive;
-  font-size: 21px;
-  font-weight: 700;
-  color: var(--ink-2);
-  rotate: 4deg;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.labelArrow {
-  position: absolute;
-  left: 4px;
-  bottom: -32px;
-  width: 38px;
-  color: var(--ink-3);
 }
 
 /* ---------- bottom: one quiet cue ---------- */
@@ -332,7 +253,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 20px 0 26px;
+  padding: clamp(10px, 1.8vh, 20px) 0 clamp(14px, 2.2vh, 26px);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.22em;
@@ -397,20 +318,37 @@
     max-height: 54vh;
     max-width: min(360px, 80vw);
   }
-  .annot,
-  .stackLabel,
   .ring,
   .plusA,
   .plusB {
     display: none;
   }
-  .chip {
-    width: 50px;
-    height: 50px;
+}
+
+@media (max-height: 780px) and (min-width: 1001px) {
+  .hero {
+    padding-top: 72px;
   }
-  .chip img {
-    width: 27px;
-    height: 27px;
+  .head {
+    padding-top: 8px;
+  }
+  .h1 {
+    margin-top: 8px;
+    font-size: clamp(38px, 7.2vh, 72px);
+  }
+  .sub {
+    margin-top: 10px;
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+  .ctas {
+    margin-top: 12px;
+  }
+  .stageRow {
+    padding-top: 10px;
+  }
+  .scrollCue {
+    padding: 8px 0 12px;
   }
 }
 

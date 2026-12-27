@@ -29,10 +29,10 @@ const PARTICLES = [
 function StatCard({ n, suffix, label, icon }: { n: number; suffix: string; label: string; icon: string }) {
   return (
     <div className={styles.statCard}>
-      <img className={styles.statIcon} src={icon} alt="" aria-hidden="true" />
+      <Image className={styles.statIcon} src={icon} alt="" width={18} height={18} aria-hidden="true" />
       <div className={styles.statNum} data-count={n}>
-        <span>0</span>
-        <i>{suffix}</i>
+        <span>{n}</span>
+        {suffix && <i>{suffix}</i>}
       </div>
       <div className={styles.statLabel}>{label}</div>
     </div>
@@ -59,7 +59,7 @@ export default function Hero() {
            CTAs stay invisible forever. This way the hero renders complete
            and the entrance is an enhancement layered on top. */
         defaults: { ease: EASE.outExpo, immediateRender: false },
-        scrollTrigger: { trigger: el, start: "top 85%", once: true },
+        scrollTrigger: { trigger: el, start: "top 98%", once: true },
       });
 
       tl.from(`.${styles.ambient} > *`, { autoAlpha: 0, duration: 1.8, stagger: 0.06, ease: "power1.out" }, 0)
@@ -90,13 +90,16 @@ export default function Hero() {
         () => {
           gsap.utils.toArray<HTMLElement>(`.${styles.statNum}`).forEach((numEl) => {
             const target = Number(numEl.dataset.count || 0);
+            const valEl = numEl.firstElementChild;
+            if (!valEl) return;
             const obj = { v: 0 };
+            valEl.textContent = "0";
             gsap.to(obj, {
               v: target,
               duration: 1.3,
               ease: "power2.out",
               onUpdate: () => {
-                numEl.firstChild!.textContent = String(Math.round(obj.v));
+                valEl.textContent = String(Math.round(obj.v));
               },
             });
           });
@@ -105,31 +108,36 @@ export default function Hero() {
         "-=0.9"
       );
 
-      /* ---------- Idle life ---------- */
+      /* ---------- Idle life (paused when Hero is off-screen) ---------- */
+      const idleTweens: gsap.core.Tween[] = [];
       gsap.utils.toArray<HTMLElement>(`.${styles.particle}`).forEach((p) => {
-        gsap.to(p, {
-          y: `+=${gsap.utils.random(-18, 18)}`,
-          x: `+=${gsap.utils.random(-10, 10)}`,
-          duration: gsap.utils.random(4, 7),
-          yoyo: true,
-          repeat: -1,
-          ease: "sine.inOut",
-          delay: gsap.utils.random(0, 2),
-        });
+        idleTweens.push(
+          gsap.to(p, {
+            y: `+=${gsap.utils.random(-18, 18)}`,
+            x: `+=${gsap.utils.random(-10, 10)}`,
+            duration: gsap.utils.random(4, 7),
+            yoyo: true,
+            repeat: -1,
+            ease: "sine.inOut",
+            delay: gsap.utils.random(0, 2),
+          })
+        );
       });
       gsap.utils.toArray<HTMLElement>(`.${styles.glow}`).forEach((g, i) => {
-        gsap.to(g, {
-          opacity: 0.55,
-          duration: 5.5,
-          yoyo: true,
-          repeat: -1,
-          ease: "sine.inOut",
-          delay: i * 2,
-        });
+        idleTweens.push(
+          gsap.to(g, {
+            opacity: 0.55,
+            duration: 5.5,
+            yoyo: true,
+            repeat: -1,
+            ease: "sine.inOut",
+            delay: i * 2,
+          })
+        );
       });
 
       /* ---------- Mouse: layered parallax + a breath of portrait tilt ---------- */
-      const layers = gsap.utils.toArray<HTMLElement>("[data-depth]");
+      const layers = Array.from(el.querySelectorAll<HTMLElement>("[data-depth]"));
       const setters = layers.map((layer) => ({
         depth: Number(layer.dataset.depth),
         x: gsap.quickTo(layer, "x", { duration: 1.1, ease: "power3.out" }),
@@ -139,7 +147,17 @@ export default function Hero() {
       const tilt = portraitEl
         ? gsap.quickTo(portraitEl, "rotation", { duration: 1.4, ease: "power3.out" })
         : null;
+
+      let heroVisible = true;
+      const io = new IntersectionObserver(([entry]) => {
+        heroVisible = entry.isIntersecting;
+        idleTweens.forEach((tw) => (heroVisible ? tw.resume() : tw.pause()));
+      });
+      io.observe(el);
+
+      const finePointer = window.matchMedia("(pointer: fine)").matches;
       const onMove = (e: MouseEvent) => {
+        if (!heroVisible || !finePointer) return;
         const cx = (e.clientX / window.innerWidth - 0.5) * 2;
         const cy = (e.clientY / window.innerHeight - 0.5) * 2;
         setters.forEach((s) => {
@@ -148,7 +166,7 @@ export default function Hero() {
         });
         tilt?.(cx * 1.2);
       };
-      window.addEventListener("mousemove", onMove);
+      if (finePointer) window.addEventListener("mousemove", onMove);
 
       /* ---------- Scroll: gentle layered exit ---------- */
       gsap
@@ -160,7 +178,10 @@ export default function Hero() {
         .to([`.${styles.sideL}`, `.${styles.sideR}`], { y: -34 }, 0)
         .to(`.${styles.ambient}`, { autoAlpha: 0 }, 0);
 
-      return () => window.removeEventListener("mousemove", onMove);
+      return () => {
+        io.disconnect();
+        if (finePointer) window.removeEventListener("mousemove", onMove);
+      };
     }, el);
 
     return () => ctx.revert();
@@ -201,7 +222,13 @@ export default function Hero() {
           <Button href="#work" variant="primary" arrow>
             {t("hero.cta1")}
           </Button>
-          <Button href="/resume.pdf" variant="ghost" lead={<span className={styles.play}>▶</span>}>
+          <Button
+            href="/resume.pdf"
+            variant="ghost"
+            target="_blank"
+            rel="noopener noreferrer"
+            lead={<span className={styles.play}>▶</span>}
+          >
             {t("hero.cta2")}
           </Button>
         </div>
@@ -225,6 +252,7 @@ export default function Hero() {
             alt="Sujithkumar P — Full Stack Developer"
             width={1142}
             height={1378}
+            sizes="(max-width: 1180px) 80vw, 450px"
             priority
             data-depth="0.03"
           />

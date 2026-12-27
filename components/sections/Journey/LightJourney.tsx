@@ -22,7 +22,7 @@
  *   screen-reader text. prefers-reduced-motion gets a calm static frame.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { sceneScrub } from "@/lib/scene";
@@ -35,7 +35,6 @@ const PALETTE = ["#0072E3", "#FF6A00", "#FF2E0F", "#AB54F7", "#00AA3C"];
 
 /* One viewport of scroll per chapter, so a chapter can actually be read
    before the tunnel moves on. */
-const JOURNEY_VIEWPORTS = CHAPTERS.length;
 const DEPTH = 30;
 const RADIUS = 1.12;
 const WAVINESS = 0.3;
@@ -80,6 +79,15 @@ const FRAG = /* glsl */ `
   }
 `;
 
+function subscribeReducedMotion(cb: () => void) {
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+const getReducedMotionSnapshot = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const getReducedMotionServerSnapshot = () => false;
+
 export default function LightJourney() {
   const rootRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -87,7 +95,11 @@ export default function LightJourney() {
   const [webglOk, setWebglOk] = useState(true);
   /* reduced motion (or no WebGL) drops the pin entirely, so the chapters
      have to be readable as a plain stack — content is never motion-gated */
-  const [staticMode, setStaticMode] = useState(false);
+  const staticMode = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
   const { t, lang } = useLang();
 
   useEffect(() => {
@@ -96,293 +108,298 @@ export default function LightJourney() {
     const canvas = canvasRef.current;
     if (!rootEl || !frame || !canvas) return;
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) setStaticMode(true);
-    /* Aligned to the site's real mobile boundary (1000px) and to coarse
-       pointers. At 700px a landscape phone or an 8-inch tablet fell through
-       to the desktop tier: 20 antialiased cables at DPR 2 in a continuous
-       loop across a six-viewport hold. */
-    const compact = window.matchMedia(
-      "(max-width: 1000px), (hover: none) and (pointer: coarse)"
-    ).matches;
-    const CABLES = compact ? 10 : 20;
-    const DPR_CAP = compact ? 1.5 : 2;
+    let cleanupInner: (() => void) | null = null;
+    let initialized = false;
+    let disposed = false;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        canvas,
-        antialias: true,
-        alpha: false,
-        powerPreference: "high-performance",
-      });
-    } catch {
-      setWebglOk(false);
-      return;
-    }
-    renderer.setPixelRatio(Math.min(DPR_CAP, window.devicePixelRatio || 1));
+    const initWebGL = () => {
+      if (initialized || disposed) return;
+      initialized = true;
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#0a0a0c");
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
-    camera.position.set(0, 0, 0);
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const compact = window.matchMedia(
+        "(max-width: 1000px), (hover: none) and (pointer: coarse)"
+      ).matches;
+      const CABLES = compact ? 10 : 20;
+      const DPR_CAP = compact ? 1 : 1.5;
 
-    const group = new THREE.Group();
-    scene.add(group);
-
-    const paletteC = PALETTE.map((h) => new THREE.Color(h));
-
-    /* ---------- cables ---------- */
-    type Cable = {
-      mat: THREE.ShaderMaterial;
-      baseColor: THREE.Color;
-      tmp: THREE.Color;
-    };
-    const cables: Cable[] = [];
-    const geoms: THREE.BufferGeometry[] = [];
-
-    for (let i = 0; i < CABLES; i++) {
-      const angle = (i / CABLES) * Math.PI * 2 + (Math.random() - 0.5) * 0.18;
-      const rBase = RADIUS * (0.86 + Math.random() * 0.34);
-      const wPhase = Math.random() * Math.PI * 2;
-      const wFreq = 1.6 + Math.random() * 1.6;
-
-      const pts: THREE.Vector3[] = [];
-      const STEPS = 26;
-      for (let s = 0; s <= STEPS; s++) {
-        const t = s / STEPS;
-        const z = 1.4 - t * (DEPTH + 1.4);
-        const wob = Math.sin(t * wFreq * Math.PI * 2 + wPhase) * WAVINESS * (0.25 + t);
-        const r = rBase + wob * 0.4;
-        const a = angle + wob * 0.22;
-        pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r * 0.82, z));
+      let renderer: THREE.WebGLRenderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: !compact,
+          alpha: false,
+          powerPreference: "high-performance",
+        });
+      } catch {
+        requestAnimationFrame(() => setWebglOk(false));
+        return;
       }
-      const curve = new THREE.CatmullRomCurve3(pts);
-      const geo = new THREE.TubeGeometry(curve, compact ? 48 : 72, 0.016, 5, false);
-      geoms.push(geo);
+      renderer.setPixelRatio(Math.min(DPR_CAP, window.devicePixelRatio || 1));
 
-      const baseColor = paletteC[i % paletteC.length].clone();
-      const mat = new THREE.ShaderMaterial({
-        vertexShader: VERT,
-        fragmentShader: FRAG,
-        uniforms: {
-          uColor: { value: baseColor.clone() },
-          uTravel: { value: 0 },
-          uPhase: { value: Math.random() },
-          uEnergy: { value: 0.3 },
-          uMaster: { value: 1 },
-        },
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#0a0a0c");
+      const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+      camera.position.set(0, 0, 0);
+
+      const group = new THREE.Group();
+      scene.add(group);
+
+      const paletteC = PALETTE.map((h) => new THREE.Color(h));
+
+      /* ---------- cables ---------- */
+      type Cable = {
+        mat: THREE.ShaderMaterial;
+        baseColor: THREE.Color;
+        tmp: THREE.Color;
+      };
+      const cables: Cable[] = [];
+      const geoms: THREE.BufferGeometry[] = [];
+
+      for (let i = 0; i < CABLES; i++) {
+        const angle = (i / CABLES) * Math.PI * 2 + (Math.random() - 0.5) * 0.18;
+        const rBase = RADIUS * (0.86 + Math.random() * 0.34);
+        const wPhase = Math.random() * Math.PI * 2;
+        const wFreq = 1.6 + Math.random() * 1.6;
+
+        const pts: THREE.Vector3[] = [];
+        const STEPS = 26;
+        for (let s = 0; s <= STEPS; s++) {
+          const t = s / STEPS;
+          const z = 1.4 - t * (DEPTH + 1.4);
+          const wob = Math.sin(t * wFreq * Math.PI * 2 + wPhase) * WAVINESS * (0.25 + t);
+          const r = rBase + wob * 0.4;
+          const a = angle + wob * 0.22;
+          pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r * 0.82, z));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const geo = new THREE.TubeGeometry(curve, compact ? 48 : 72, 0.016, 5, false);
+        geoms.push(geo);
+
+        const baseColor = paletteC[i % paletteC.length].clone();
+        const mat = new THREE.ShaderMaterial({
+          vertexShader: VERT,
+          fragmentShader: FRAG,
+          uniforms: {
+            uColor: { value: baseColor.clone() },
+            uTravel: { value: 0 },
+            uPhase: { value: Math.random() },
+            uEnergy: { value: 0.3 },
+            uMaster: { value: 1 },
+          },
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        group.add(new THREE.Mesh(geo, mat));
+        cables.push({ mat, baseColor, tmp: new THREE.Color() });
+      }
+
+      /* soft core at the vanishing point — the infinite end of the tunnel */
+      const coreCanvas = document.createElement("canvas");
+      coreCanvas.width = coreCanvas.height = 128;
+      const cctx = coreCanvas.getContext("2d")!;
+      const grad = cctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grad.addColorStop(0, "rgba(255,255,255,0.9)");
+      grad.addColorStop(0.35, "rgba(255,255,255,0.28)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      cctx.fillStyle = grad;
+      cctx.fillRect(0, 0, 128, 128);
+      const coreTex = new THREE.CanvasTexture(coreCanvas);
+      const coreMat = new THREE.SpriteMaterial({
+        map: coreTex,
+        color: new THREE.Color(PALETTE[0]),
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        opacity: 0.85,
       });
-      group.add(new THREE.Mesh(geo, mat));
-      cables.push({ mat, baseColor, tmp: new THREE.Color() });
-    }
+      const core = new THREE.Sprite(coreMat);
+      core.position.set(0, 0, -DEPTH + 4);
+      core.scale.setScalar(7);
+      scene.add(core);
 
-    /* soft core at the vanishing point — the infinite end of the tunnel */
-    const coreCanvas = document.createElement("canvas");
-    coreCanvas.width = coreCanvas.height = 128;
-    const cctx = coreCanvas.getContext("2d")!;
-    const grad = cctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grad.addColorStop(0, "rgba(255,255,255,0.9)");
-    grad.addColorStop(0.35, "rgba(255,255,255,0.28)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    cctx.fillStyle = grad;
-    cctx.fillRect(0, 0, 128, 128);
-    const coreTex = new THREE.CanvasTexture(coreCanvas);
-    const coreMat = new THREE.SpriteMaterial({
-      map: coreTex,
-      color: new THREE.Color(PALETTE[0]),
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      opacity: 0.85,
-    });
-    const core = new THREE.Sprite(coreMat);
-    core.position.set(0, 0, -DEPTH + 4);
-    core.scale.setScalar(7);
-    scene.add(core);
+      /* ---------- sizing ---------- */
+      const resize = () => {
+        const w = Math.max(1, frame.clientWidth);
+        const h = Math.max(1, frame.clientHeight);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+        if (reduced) renderer.render(scene, camera);
+      };
+      const ro = new ResizeObserver(resize);
+      ro.observe(frame);
+      resize();
 
-    /* ---------- sizing ---------- */
-    const resize = () => {
-      const w = Math.max(1, frame.clientWidth);
-      const h = Math.max(1, frame.clientHeight);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
-      if (reduced) renderer.render(scene, camera);
-    };
-    const ro = new ResizeObserver(resize);
-    ro.observe(frame);
-    resize();
+      /* ---------- color mixing per progress ---------- */
+      const mixed = new THREE.Color();
+      const applyColors = (p: number) => {
+        const x = gsap.utils.clamp(0, PALETTE.length - 1.001, p * (PALETTE.length - 1));
+        const i0 = Math.floor(x);
+        const f = x - i0;
+        mixed.copy(paletteC[i0]).lerp(paletteC[i0 + 1], f);
+        for (const c of cables) {
+          (c.mat.uniforms.uColor.value as THREE.Color)
+            .copy(mixed)
+            .lerp(c.baseColor, 0.28);
+        }
+        coreMat.color.copy(mixed);
+      };
+      applyColors(0);
 
-    /* ---------- color mixing per progress ---------- */
-    const mixed = new THREE.Color();
-    const applyColors = (p: number) => {
-      const x = gsap.utils.clamp(0, PALETTE.length - 1.001, p * (PALETTE.length - 1));
-      const i0 = Math.floor(x);
-      const f = x - i0;
-      mixed.copy(paletteC[i0]).lerp(paletteC[i0 + 1], f);
-      for (const c of cables) {
-        /* controlled variance: 72% progression color, 28% the cable's own hue */
-        (c.mat.uniforms.uColor.value as THREE.Color)
-          .copy(mixed)
-          .lerp(c.baseColor, 0.28);
+      if (reduced) {
+        for (const c of cables) c.mat.uniforms.uTravel.value = 0.6;
+        applyColors(0.4);
+        renderer.render(scene, camera);
+        cleanupInner = () => {
+          ro.disconnect();
+          geoms.forEach((g) => g.dispose());
+          cables.forEach((c) => c.mat.dispose());
+          coreTex.dispose();
+          coreMat.dispose();
+          renderer.dispose();
+        };
+        return;
       }
-      coreMat.color.copy(mixed);
-    };
-    applyColors(0);
 
-    /* ---------- reduced motion: calm static frame ---------- */
-    if (reduced) {
-      for (const c of cables) c.mat.uniforms.uTravel.value = 0.6;
-      applyColors(0.4);
-      renderer.render(scene, camera);
-      return () => {
+      /* ---------- journey state ---------- */
+      let progress = 0;
+      let travel = 0;
+      let idle = 0;
+      let mx = 0;
+      let my = 0;
+
+      const chapterEls = Array.from(rootEl.querySelectorAll<HTMLElement>(`.${styles.chapter}`));
+      const tickEls = Array.from(rootEl.querySelectorAll<HTMLElement>(`.${styles.tick}`));
+      const introEl = rootEl.querySelector<HTMLElement>(`.${styles.intro}`);
+      const counterEl = rootEl.querySelector<HTMLElement>(`.${styles.counterNow}`);
+      const narrative = rootEl.querySelector<HTMLElement>(`.${styles.overlay}`);
+      const whiteout = rootEl.querySelector<HTMLElement>(`.${styles.whiteout}`);
+      let shown = -1;
+
+      const onPointerMove = (e: PointerEvent) => {
+        const r = frame.getBoundingClientRect();
+        mx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+        my = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      };
+      const onPointerLeave = () => {
+        mx = 0;
+        my = 0;
+      };
+      frame.addEventListener("pointermove", onPointerMove);
+      frame.addEventListener("pointerleave", onPointerLeave);
+
+      let running = false;
+
+      const tick = (_t: number, deltaMs: number) => {
+        if (!running) return;
+        const dt = Math.min(deltaMs / 1000, 1 / 30);
+
+        idle += dt * 0.35;
+        const target = progress * TRAVEL_TOTAL + idle;
+        travel += (target - travel) * 0.075;
+
+        const energy = 0.3 + progress * 1.5;
+        for (const c of cables) {
+          c.mat.uniforms.uTravel.value = travel;
+          c.mat.uniforms.uEnergy.value = energy;
+        }
+
+        const rel = gsap.utils.clamp(0, 1, (progress - T_EXIT) / (1 - T_EXIT));
+        const eased = rel * rel * (3 - 2 * rel);
+        for (const c of cables) c.mat.uniforms.uMaster.value = 1 - eased;
+        coreMat.opacity = 0.85 * (1 - eased) + 0.6 * eased;
+        if (whiteout) whiteout.style.opacity = String(eased);
+        if (narrative) narrative.style.opacity = String(1 - eased);
+
+        camera.position.x += (mx * 0.06 - camera.position.x) * 0.05;
+        camera.position.y += (-my * 0.045 - camera.position.y) * 0.05;
+        group.rotation.z = Math.sin(travel * 0.05) * 0.05 + mx * 0.02;
+
+        applyColors(progress);
+        renderer.render(scene, camera);
+      };
+
+      const startLoop = () => {
+        if (running) return;
+        running = true;
+        gsap.ticker.add(tick);
+      };
+      const stopLoop = () => {
+        if (!running) return;
+        running = false;
+        gsap.ticker.remove(tick);
+      };
+
+      const st = ScrollTrigger.create({
+        ...sceneScrub(rootEl),
+        scrub: 0.6,
+        invalidateOnRefresh: true,
+        onUpdate: (self) => {
+          progress = self.progress;
+          const p = self.progress;
+
+          if (introEl) introEl.style.opacity = String(gsap.utils.clamp(0, 1, 1 - p / CH_START));
+
+          const idx =
+            p < CH_START
+              ? -1
+              : Math.min(CHAPTERS.length - 1, Math.floor((p - CH_START) / CH_SPAN));
+
+          if (idx !== shown) {
+            shown = idx;
+            chapterEls.forEach((el, i) => el.classList.toggle(styles.on, i === idx));
+            tickEls.forEach((el, i) => el.classList.toggle(styles.tickOn, i <= idx));
+            if (counterEl) {
+              counterEl.textContent = String(Math.max(0, idx) + 1).padStart(2, "0");
+            }
+          }
+        },
+        onToggle: (self) => (self.isActive ? startLoop() : stopLoop()),
+      });
+
+      const ioRender = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) startLoop();
+          else if (!st.isActive) stopLoop();
+        },
+        { rootMargin: "160px" }
+      );
+      ioRender.observe(rootEl);
+
+      cleanupInner = () => {
+        stopLoop();
+        st.kill();
+        ioRender.disconnect();
         ro.disconnect();
+        frame.removeEventListener("pointermove", onPointerMove);
+        frame.removeEventListener("pointerleave", onPointerLeave);
         geoms.forEach((g) => g.dispose());
         cables.forEach((c) => c.mat.dispose());
         coreTex.dispose();
         coreMat.dispose();
         renderer.dispose();
       };
-    }
-
-    /* ---------- journey state ---------- */
-    let progress = 0;
-    let travel = 0;
-    let idle = 0;
-    let mx = 0;
-    let my = 0;
-
-    const chapterEls = Array.from(rootEl.querySelectorAll<HTMLElement>(`.${styles.chapter}`));
-    const tickEls = Array.from(rootEl.querySelectorAll<HTMLElement>(`.${styles.tick}`));
-    const introEl = rootEl.querySelector<HTMLElement>(`.${styles.intro}`);
-    const counterEl = rootEl.querySelector<HTMLElement>(`.${styles.counterNow}`);
-    const narrative = rootEl.querySelector<HTMLElement>(`.${styles.overlay}`);
-    const whiteout = rootEl.querySelector<HTMLElement>(`.${styles.whiteout}`);
-    let shown = -1;
-
-    const onPointerMove = (e: PointerEvent) => {
-      const r = frame.getBoundingClientRect();
-      mx = ((e.clientX - r.left) / r.width - 0.5) * 2;
-      my = ((e.clientY - r.top) / r.height - 0.5) * 2;
-    };
-    const onPointerLeave = () => {
-      mx = 0;
-      my = 0;
-    };
-    frame.addEventListener("pointermove", onPointerMove);
-    frame.addEventListener("pointerleave", onPointerLeave);
-
-    let raf = 0;
-    let last = 0;
-    let running = false;
-
-    const animate = (now: number) => {
-      if (!running) return;
-      raf = requestAnimationFrame(animate);
-      const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
-      last = now;
-
-      /* travel: progress-mapped + slow idle life, inertia-lerped */
-      idle += dt * 0.35;
-      const target = progress * TRAVEL_TOTAL + idle;
-      travel += (target - travel) * 0.075;
-
-      const energy = 0.3 + progress * 1.5; /* pulses intensify with depth */
-      for (const c of cables) {
-        c.mat.uniforms.uTravel.value = travel;
-        c.mat.uniforms.uEnergy.value = energy;
-      }
-
-      /* exit: light peaks then dissolves into white */
-      const rel = gsap.utils.clamp(0, 1, (progress - T_EXIT) / (1 - T_EXIT));
-      const eased = rel * rel * (3 - 2 * rel);
-      for (const c of cables) c.mat.uniforms.uMaster.value = 1 - eased;
-      coreMat.opacity = 0.85 * (1 - eased) + 0.6 * eased;
-      if (whiteout) whiteout.style.opacity = String(eased);
-      /* the story dissolves with the tunnel — white text never gets
-         stranded on the white exit */
-      if (narrative) narrative.style.opacity = String(1 - eased);
-
-      /* atmosphere: camera lean + slow sway */
-      camera.position.x += (mx * 0.06 - camera.position.x) * 0.05;
-      camera.position.y += (-my * 0.045 - camera.position.y) * 0.05;
-      group.rotation.z = Math.sin(travel * 0.05) * 0.05 + mx * 0.02;
-
-      applyColors(progress);
-      renderer.render(scene, camera);
     };
 
-    const startLoop = () => {
-      if (running) return;
-      running = true;
-      last = 0;
-      raf = requestAnimationFrame(animate);
-    };
-    const stopLoop = () => {
-      running = false;
-      cancelAnimationFrame(raf);
-    };
-
-    /* ---------- the journey, held by its Scene ----------
-       The Scene's sticky hold pins this section, so no `pin` here — this
-       trigger only reads progress across the scene's runway. */
-    const st = ScrollTrigger.create({
-      ...sceneScrub(rootEl),
-      scrub: 0.6,
-      invalidateOnRefresh: true,
-      onUpdate: (self) => {
-        progress = self.progress;
-        const p = self.progress;
-
-        /* the section title hands over to chapter one */
-        if (introEl) introEl.style.opacity = String(gsap.utils.clamp(0, 1, 1 - p / CH_START));
-
-        /* one chapter at a time; -1 while the title still owns the frame */
-        const idx =
-          p < CH_START
-            ? -1
-            : Math.min(CHAPTERS.length - 1, Math.floor((p - CH_START) / CH_SPAN));
-
-        if (idx !== shown) {
-          shown = idx;
-          /* class swap only — the stagger and crossfade are CSS, so the
-             text never re-lays-out mid-scroll */
-          chapterEls.forEach((el, i) => el.classList.toggle(styles.on, i === idx));
-          tickEls.forEach((el, i) => el.classList.toggle(styles.tickOn, i <= idx));
-          if (counterEl) {
-            counterEl.textContent = String(Math.max(0, idx) + 1).padStart(2, "0");
-          }
+    /* Defer below-the-fold WebGL context creation until the user approaches
+       this section so initial page load has zero wasted shader/geometry work. */
+    const ioInit = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          ioInit.disconnect();
+          initWebGL();
         }
       },
-      onToggle: (self) => (self.isActive ? startLoop() : stopLoop()),
-    });
-
-    /* render while approaching too, so it's alive before the pin */
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) startLoop();
-        else if (!st.isActive) stopLoop();
-      },
-      { rootMargin: "160px" }
+      { rootMargin: "150% 0px" }
     );
-    io.observe(rootEl);
+    ioInit.observe(rootEl);
 
     return () => {
-      stopLoop();
-      st.kill();
-      io.disconnect();
-      ro.disconnect();
-      frame.removeEventListener("pointermove", onPointerMove);
-      frame.removeEventListener("pointerleave", onPointerLeave);
-      geoms.forEach((g) => g.dispose());
-      cables.forEach((c) => c.mat.dispose());
-      coreTex.dispose();
-      coreMat.dispose();
-      renderer.dispose();
+      disposed = true;
+      ioInit.disconnect();
+      cleanupInner?.();
     };
   }, []);
 

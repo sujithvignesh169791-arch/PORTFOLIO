@@ -108,7 +108,7 @@
 
 /* ---------- variants ---------- */
 .primary {
-  --btn-bg: var(--accent);
+  --btn-bg: var(--accent-dark);
   --btn-fg: #fff;
   --btn-fill: var(--ink);
   --btn-fill-fg: #fff;

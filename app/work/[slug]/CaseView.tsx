@@ -9,6 +9,7 @@
    fall through to English instead of disappearing. */
 
 import Link from "next/link";
+import Image from "next/image";
 import { PROJECTS } from "@/content/projects";
 import { useLang, L } from "@/lib/i18n";
 import styles from "./case.module.css";
@@ -72,7 +73,7 @@ export default function CaseView({ slug }: { slug: string }) {
                     className={styles.siteLink}
                     href={project.site.url}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                   >
                     {project.site.label} ↗
                   </a>
@@ -87,7 +88,7 @@ export default function CaseView({ slug }: { slug: string }) {
                     className={styles.siteLink}
                     href={project.repo}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                   >
                     GitHub ↗
                   </a>
@@ -104,19 +105,23 @@ export default function CaseView({ slug }: { slug: string }) {
               }}
             >
               {project.cover.src && project.cover.variant === "photo" ? (
-                <img
+                <Image
                   className={styles.coverPhoto}
                   src={project.cover.src}
                   alt={project.coverLabel}
+                  fill
+                  sizes="(max-width: 880px) 100vw, 880px"
                   style={
                     project.cover.focus ? { objectPosition: project.cover.focus } : undefined
                   }
                 />
               ) : project.cover.src ? (
-                <img
+                <Image
                   className={styles.coverBrand}
                   src={project.cover.src}
                   alt={project.coverLabel}
+                  width={420}
+                  height={420}
                   style={{ aspectRatio: project.cover.aspect ?? 1 }}
                 />
               ) : (
@@ -153,7 +158,7 @@ export default function CaseView({ slug }: { slug: string }) {
               <div className={styles.step} key={i}>
                 <span className={styles.stepN}>0{i + 1}</span>
                 <div>
-                  <h3>{s.title}</h3>
+                  <h2>{s.title}</h2>
                   <p>{s.body}</p>
                 </div>
               </div>
@@ -167,7 +172,7 @@ export default function CaseView({ slug }: { slug: string }) {
           <div className={styles.decisions}>
             {study.decisions.map((d, i) => (
               <div className={styles.decision} key={i}>
-                <h3>{d.title}</h3>
+                <h2>{d.title}</h2>
                 <p>{d.why}</p>
               </div>
             ))}

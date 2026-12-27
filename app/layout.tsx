@@ -33,6 +33,18 @@ export const metadata: Metadata = {
     template: "%s",
   },
   description: DESCRIPTION,
+  keywords: [
+    "Sujithkumar P",
+    "Full Stack Developer",
+    "React.js",
+    "Next.js",
+    "Python",
+    "FastAPI",
+    "Node.js",
+    "Portfolio",
+  ],
+  authors: [{ name: PERSON.name, url: SITE_URL }],
+  creator: PERSON.name,
   openGraph: {
     title: "Sujithkumar P — Full Stack Developer",
     description: DESCRIPTION,
@@ -58,7 +70,9 @@ const personJsonLd = {
   sameAs: PERSON.sameAs,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
       lang="en"

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
+import { getLenis } from "@/lib/lenis";
 import { useLang } from "@/lib/i18n";
 import styles from "./Nav.module.css";
 
@@ -62,29 +63,67 @@ export default function Nav() {
         onLeaveBack: () => nav.classList.remove(styles.scrolled),
       });
 
-      /* scroll-spy: the nav reflects where you actually are, and falls back
-         to Home whenever you are near the top of the document */
-      const spies = LINKS.filter((l) => l.watch).map((l) =>
-        ScrollTrigger.create({
-          trigger: `#${l.watch}`,
-          start: "top 55%",
-          end: "bottom 45%",
-          onToggle: (self) => {
-            if (self.isActive) setActive(l.watch);
-          },
-        })
-      );
-      const top = ScrollTrigger.create({
+      /* scroll-spy: deterministic natural-document-offset spy so sticky Scene
+         holds and dynamic sections never misfire at y = 0 or bottom */
+      const naturalTop = (selector: string): number | null => {
+        const el = document.querySelector(selector) as HTMLElement | null;
+        if (!el) return null;
+        const hold = el.closest("[data-scene]") as HTMLElement | null;
+        const target = hold ?? el;
+        const main = target.parentElement;
+        if (!main) return target.getBoundingClientRect().top + window.scrollY;
+        let y = main.getBoundingClientRect().top + window.scrollY;
+        for (const child of Array.from(main.children)) {
+          if (child === target) return y;
+          y += (child as HTMLElement).getBoundingClientRect().height;
+        }
+        return null;
+      };
+
+      const updateSpy = () => {
+        const y = window.scrollY;
+        const lead = window.innerHeight * 0.45;
+        const aboutY = naturalTop("#about");
+        const workY = naturalTop("#work");
+        const contactY = naturalTop("#contact");
+
+        let next: string | null = null;
+        if (contactY !== null && y >= contactY - lead) next = "contact";
+        else if (workY !== null && y >= workY - lead) next = "work";
+        else if (aboutY !== null && y >= aboutY - lead) next = "about";
+
+        setActive((prev) => (prev === next ? prev : next));
+      };
+
+      ScrollTrigger.create({
         start: 0,
-        end: () => window.innerHeight * 1.2,
-        onToggle: (self) => {
-          if (self.isActive) setActive(null);
-        },
+        end: "max",
+        onUpdate: updateSpy,
+        onRefresh: updateSpy,
       });
+      updateSpy();
+
+      /* Refresh ScrollTrigger & Lenis when <main> height changes (e.g. dynamic chunks mounting) */
+      const mainEl = document.querySelector("main");
+      let refreshTimer: number | undefined;
+      let lastH = mainEl?.scrollHeight ?? 0;
+      const ro = mainEl
+        ? new ResizeObserver(() => {
+            const nextH = mainEl.scrollHeight;
+            if (Math.abs(nextH - lastH) < 4) return;
+            lastH = nextH;
+            window.clearTimeout(refreshTimer);
+            refreshTimer = window.setTimeout(() => {
+              getLenis()?.resize();
+              ScrollTrigger.refresh();
+            }, 120);
+          })
+        : null;
+      if (mainEl) ro?.observe(mainEl);
 
       return () => {
-        spies.forEach((s) => s.kill());
-        top.kill();
+        window.clearTimeout(refreshTimer);
+        ro?.disconnect();
       };
     }, nav);
 
@@ -94,7 +133,7 @@ export default function Nav() {
   return (
     <header className={styles.wrap} ref={ref}>
       <div className={styles.cap}>
-        <a href="#home" className={styles.logo} aria-label={t("nav.home")}>
+        <a href="#home" className={styles.logo}>
           SUJITH<i>.</i>
         </a>
 

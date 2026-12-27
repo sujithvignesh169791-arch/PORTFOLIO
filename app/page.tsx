@@ -1,13 +1,15 @@
+import dynamic from "next/dynamic";
 import Nav from "@/components/layout/Nav";
 import Scene from "@/components/layout/Scene";
 import TunnelIntro from "@/components/sections/Intro/TunnelIntro";
 import Hero from "@/components/sections/Hero/Hero";
 import About from "@/components/sections/About/About";
-import Journey from "@/components/sections/Journey/LightJourney";
-import DesignStack from "@/components/sections/Stack/DesignStack";
-import Work from "@/components/sections/Work/Work";
-import Experience from "@/components/sections/Experience/Experience";
-import Certifications from "@/components/sections/Certifications/Certifications";
+
+const Journey = dynamic(() => import("@/components/sections/Journey/LightJourney"));
+const DesignStack = dynamic(() => import("@/components/sections/Stack/DesignStack"));
+const Work = dynamic(() => import("@/components/sections/Work/Work"));
+const Experience = dynamic(() => import("@/components/sections/Experience/Experience"));
+const Certifications = dynamic(() => import("@/components/sections/Certifications/Certifications"));
 
 /*
  * THE STACK.
@@ -56,7 +58,7 @@ export default function Home() {
           <DesignStack />
         </Scene>
 
-        <Scene order={6} runway={1.5} id="work">
+        <Scene order={6} runway={1.2} id="work">
           <Work />
         </Scene>
 
@@ -72,7 +74,25 @@ export default function Home() {
           <p>SUJITHKUMAR P · FULL STACK DEVELOPER</p>
           <h2>Let’s <em>connect.</em></h2>
           <a href="mailto:sujithvignesh169791@gmail.com">sujithvignesh169791@gmail.com</a>
-          <nav><a href="https://www.linkedin.com/in/sujith-kumar-a97241307">LinkedIn ↗</a><a href="https://github.com/sujithvignesh169791-arch">GitHub ↗</a><a href="/resume.pdf" download>Download resume ↓</a></nav>
+          <nav aria-label="Social and resume links">
+            <a
+              href="https://www.linkedin.com/in/sujith-kumar-a97241307"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              LinkedIn ↗
+            </a>
+            <a
+              href="https://github.com/sujithvignesh169791-arch"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub ↗
+            </a>
+            <a href="/resume.pdf" download>
+              Download resume ↓
+            </a>
+          </nav>
         </footer>
       </main>
     </>

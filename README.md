@@ -1,23 +1,44 @@
-# Sujithkumar P — Full Stack Developer
+# Sujithkumar P — Full Stack Developer Portfolio
 
-Extract the ZIP and open the folder containing package.json in Google Antigravity.
-Install Node.js 22 or 24 LTS. In the integrated terminal run
+Interactive developer portfolio built with **Next.js (App Router)**, **React**, **TypeScript**, **Three.js**, **GSAP (ScrollTrigger)**, and **Lenis** smooth scrolling.
 
-    npm ci
-    npm run dev
+## Tech Stack
 
-Open http://localhost:3000 or the local address printed in the terminal.
-Scroll through the opening animation. Open a project card to read its case study.
+- **Framework:** Next.js 16, React 19, TypeScript
+- **3D & Motion:** Three.js, GSAP ScrollTrigger, Lenis
+- **Styling:** CSS Modules with responsive design & `prefers-reduced-motion` support
+- **Content:** Static & SSG routes for portfolio sections and project case studies (`LEXIAI`, `AI Monk`)
 
-## Editing
+## Local Development
 
-- Update project pages and GitHub links in content/projects.ts.
-- Edit content/journey.ts, content/stack.ts, content/experience.ts and content/certifications.ts for the remaining sections.
-- Edit headings in lib/i18n.tsx and contact details in app/page.tsx and lib/site.ts.
-- Replace public/images/portrait.png to change the homepage photo.
-- The included public/resume.pdf contains your phone number and email. Replace it with a redacted copy before publishing if desired.
+Install dependencies (Node.js 22 or 24 LTS recommended):
 
-## Production
+```bash
+npm ci
+npm run dev
+```
 
-Set NEXT_PUBLIC_SITE_URL to the public origin before building. Run npm run build and then npm start.
-The build downloads Google fonts. This project adapts the supplied Gireesh portfolio template.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+## Verification & Production Build
+
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+npm start
+```
+
+## Editing Content
+
+- **Projects & Case Studies:** `content/projects.ts`
+- **Experience, Journey, Tech Stack, Certifications:** `content/experience.ts`, `content/journey.ts`, `content/stack.ts`, `content/certifications.ts`
+- **Copy & Site Metadata:** `lib/i18n.tsx`, `lib/site.ts`, `app/layout.tsx`, `app/page.tsx`
+- **Assets:** `public/images/portrait.png` and `public/resume.pdf`
+
+## Deploy on Vercel
+
+1. Push this repository to GitHub (`main` branch).
+2. Import the repository at [vercel.com/new](https://vercel.com/new).
+3. In **Project Settings → Environment Variables**, set `NEXT_PUBLIC_SITE_URL` to your production URL (for example, `https://your-portfolio.vercel.app`).
+4. Deploy — Vercel automatically runs `npm run build` and serves the generated static/SSG routes.

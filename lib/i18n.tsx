@@ -93,14 +93,14 @@ const strings: Record<string,string>={
   "cert.lede": "Web development and AI.",
   "cert.certified": "Certified",
   "cert.brandRole": "Full Stack Developer",
-  "cert.issuerTBC": "Issuer \u2014 to confirm",
+  "cert.issuerTBC": "Certificate",
   "cert.certification": "Certification",
   "cert.verified": "\u2713 Verified",
   "cert.onRequest": "Credential on request",
   "cert.issuedBy": "Issued by",
   "cert.year": "Year",
   "cert.id": "Credential ID",
-  "cert.tbc": "To confirm",
+  "cert.tbc": "\u2014",
   "cert.skills": "Skills",
   "cert.verify": "Verify credential \u2197",
   "cert.foot": "Credentials",
@@ -138,12 +138,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en");
 
   useEffect(() => {
-    const saved = "en" as Lang | null;
-    if (saved === "en" || saved === "fr") {
-      setLangState(saved);
-      document.documentElement.lang = saved;
-    }
-  }, []);
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const setLang = (l: Lang) => {
     setLangState(l);
@@ -152,7 +148,6 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     } catch {
       /* private mode — the choice simply won't persist */
     }
-    document.documentElement.lang = l;
   };
 
   const t = (k: string) => DICT[k]?.[lang] ?? DICT[k]?.en ?? k;

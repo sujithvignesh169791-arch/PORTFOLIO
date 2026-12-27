@@ -10,7 +10,7 @@
  * · transform-only, one shared gsap ticker, reduced-motion → static rows
  */
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { gsap, prefersReducedMotion } from "@/lib/gsap";
 import styles from "./VelocityMarquee.module.css";
 
@@ -86,13 +86,30 @@ export default function VelocityMarquee({ rows }: { rows: MarqueeRow[] }) {
         const pxDelta = s.base * dirFromScroll * accel * dt;
         /* one copy = 25 xPercent of the 4-copy track */
         s.x -= (pxDelta / s.copyPx) * 25;
-        gsap.set(s.track, { xPercent: wrap(s.x) });
+        s.track.style.transform = `translate3d(${wrap(s.x).toFixed(4)}%, 0, 0)`;
       });
     };
 
-    gsap.ticker.add(tick);
+    let running = false;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !running) {
+          lastY = window.scrollY;
+          lastT = performance.now();
+          gsap.ticker.add(tick);
+          running = true;
+        } else if (!entry.isIntersecting && running) {
+          gsap.ticker.remove(tick);
+          running = false;
+        }
+      },
+      { rootMargin: "120px" }
+    );
+    io.observe(el);
+
     return () => {
-      gsap.ticker.remove(tick);
+      if (running) gsap.ticker.remove(tick);
+      io.disconnect();
       ro.disconnect();
     };
   }, [rows]);

@@ -91,16 +91,13 @@
   text-align: center;
   opacity: 0;
   transform: translate(-50%, -50%) translateY(26px) scale(0.985);
-  filter: blur(2px);
   transition:
     opacity 0.5s ease,
-    transform 0.75s var(--ease-out-expo),
-    filter 0.5s ease;
+    transform 0.75s var(--ease-out-expo);
 }
 .on {
   opacity: 1;
   transform: translate(-50%, -50%);
-  filter: blur(0);
 }
 
 /* Year → Title → Place → Story → Transition.

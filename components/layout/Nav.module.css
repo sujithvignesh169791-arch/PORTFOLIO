@@ -272,6 +272,13 @@
   }
 }
 
+.burger:focus-visible,
+.sheet a:focus-visible,
+.logo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 /* the drawer is a mobile affordance only */
 @media (min-width: 901px) {
   .sheet {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { gsap, ScrollTrigger, prefersReducedMotion, EASE } from "@/lib/gsap";
+import { gsap, prefersReducedMotion, EASE } from "@/lib/gsap";
 import Button from "@/components/ui/Button";
 import VelocityMarquee from "@/components/ui/VelocityMarquee";
 import styles from "./About.module.css";
@@ -44,39 +44,16 @@ export default function About() {
           ease: EASE.outExpo,
           stagger: 0.1,
           immediateRender: false,
-          scrollTrigger: { trigger, start: "top 82%" },
+          scrollTrigger: { trigger, start: "top 98%", once: true },
           ...vars,
         });
 
       reveal([`.${styles.eyebrow}`, `.${styles.h2}`], el.querySelector(`.${styles.header}`)!);
 
-      /* metrics: reveal + count-up when the band enters */
+      /* metrics: reveal when the band enters */
       const band = el.querySelector(`.${styles.metrics}`);
       if (band) {
         reveal(`.${styles.metric}`, band, { stagger: 0.09 });
-        ScrollTrigger.create({
-          trigger: band,
-          start: "top 84%",
-          once: true,
-          onEnter: () => {
-            gsap.utils.toArray<HTMLElement>("[data-metric-count]").forEach((numEl) => {
-              const target = Number(numEl.dataset.metricCount);
-              const obj = { v: 0 };
-              /* the markup ships the real number, so it is correct with no JS
-                 at all; the count-up rewinds to zero only at the moment it is
-                 actually about to run */
-              numEl.textContent = "0";
-              gsap.to(obj, {
-                v: target,
-                duration: 1.4,
-                ease: "power2.out",
-                onUpdate: () => {
-                  numEl.textContent = String(Math.round(obj.v));
-                },
-              });
-            });
-          },
-        });
       }
 
       reveal(
