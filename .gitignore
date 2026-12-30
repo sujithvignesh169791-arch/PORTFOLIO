@@ -19,3 +19,14 @@ Thumbs.db
 *.tmp
 *.temp
 *.zip
+AI-CONVERSATION-BACKUP.md
+PORTFOLIO-V2-*.md
+PORTFOLIO-V2-FLOWCHART.html
+.vscode/
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+.vercel/
+*.tsbuildinfo

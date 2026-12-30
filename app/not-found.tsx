@@ -1,73 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useLang } from "@/lib/i18n";
+import { ArrowLeft } from "lucide-react";
+import ThemeToggle from "@/components/layout/ThemeToggle";
 
 export default function NotFound() {
-  const { t } = useLang();
-
   return (
-    <main
-      style={{
-        minHeight: "100svh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        textAlign: "center",
-        padding: 24,
-        gap: 0,
-      }}
-    >
-      <p
-        style={{
-          fontSize: 12,
-          fontWeight: 800,
-          letterSpacing: "0.2em",
-          color: "var(--ink-3)",
-        }}
-      >
-        {t("nf.label")}
-      </p>
-      <h1
-        style={{
-          marginTop: 18,
-          fontWeight: 900,
-          fontSize: "clamp(40px, 7vw, 88px)",
-          letterSpacing: "-0.035em",
-          lineHeight: 1,
-        }}
-      >
-        {t("nf.h1")}
-        <br />
-        <em
-          style={{
-            fontFamily: "var(--font-serif), Georgia, serif",
-            fontStyle: "italic",
-            fontWeight: 400,
-            color: "var(--accent)",
-          }}
-        >
-          {t("nf.h1Em")}
-        </em>
-      </h1>
-      <Link
-        href="/"
-        style={{
-          marginTop: 34,
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 8,
-          background: "var(--accent)",
-          color: "#fff",
-          fontWeight: 700,
-          fontSize: 13,
-          padding: "12px 22px",
-          borderRadius: 999,
-        }}
-      >
-        {t("nf.cta")}
-      </Link>
+    <main className="relative z-5 flex min-h-svh flex-col items-center justify-center px-6 py-16 text-center">
+      <div className="fixed top-5 right-5">
+        <ThemeToggle />
+      </div>
+
+      <div className="v2-card max-w-lg p-8 sm:p-12">
+        <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-(--accent)">
+          404 · Route Not Found
+        </p>
+        <h1 className="mt-4 text-4xl sm:text-6xl font-black tracking-tight leading-none text-(--ink)">
+          Page not{" "}
+          <em className="font-serif italic font-normal text-(--accent)">
+            found.
+          </em>
+        </h1>
+        <p className="mt-4 text-sm sm:text-base text-(--ink-2) leading-relaxed">
+          The page you requested does not exist or may have moved. Head back to Sujithkumar P&apos;s
+          portfolio to explore projects, skills, and resume details.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded-full bg-(--accent-dark) px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-[#9a3412] transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Return to Portfolio
+          </Link>
+          <Link
+            href="/#work"
+            className="inline-flex items-center gap-2 rounded-full border border-(--line) bg-(--bg) px-6 py-3 text-xs sm:text-sm font-bold text-(--ink) hover:border-(--accent) transition-colors"
+          >
+            Explore Projects
+          </Link>
+        </div>
+      </div>
     </main>
   );
 }

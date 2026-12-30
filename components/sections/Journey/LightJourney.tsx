@@ -24,7 +24,9 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
-import { gsap, ScrollTrigger } from "@/lib/gsap";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 import { sceneScrub } from "@/lib/scene";
 import { CHAPTERS } from "@/content/journey";
 import styles from "./LightJourney.module.css";

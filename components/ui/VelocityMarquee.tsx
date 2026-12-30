@@ -11,8 +11,16 @@
  */
 
 import { useEffect, useRef } from "react";
-import { gsap, prefersReducedMotion } from "@/lib/gsap";
+import { prefersReducedMotion } from "@/lib/gsap";
 import styles from "./VelocityMarquee.module.css";
+
+const wrapRange = (min: number, max: number, v: number) => {
+  const range = max - min;
+  return ((((v - min) % range) + range) % range) + min;
+};
+
+const clampRange = (min: number, max: number, v: number) =>
+  Math.min(max, Math.max(min, v));
 
 export type MarqueeRow = {
   items: string[];
@@ -58,17 +66,19 @@ export default function VelocityMarquee({ rows }: { rows: MarqueeRow[] }) {
         s.copyPx = Math.max(1, s.track.scrollWidth / COPIES);
       });
     };
-    measure();
+
     const ro = new ResizeObserver(measure);
     ro.observe(el);
 
-    const wrap = gsap.utils.wrap(-25, 0);
-    let lastY = window.scrollY;
-    let lastT = performance.now();
+    let lastY = 0;
+    let lastT = 0;
     let boost = 0;
+    let rafId = 0;
+    let running = false;
+    let measured = false;
 
-    const tick = () => {
-      const now = performance.now();
+    const tick = (now: number) => {
+      if (!running) return;
       const dt = Math.min((now - lastT) / 1000, 0.05);
       lastT = now;
 
@@ -76,7 +86,7 @@ export default function VelocityMarquee({ rows }: { rows: MarqueeRow[] }) {
       const y = window.scrollY;
       const vRaw = dt > 0 ? (y - lastY) / dt : 0;
       lastY = y;
-      boost += (gsap.utils.clamp(-3000, 3000, vRaw) - boost) * 0.1;
+      boost += (clampRange(-3000, 3000, vRaw) - boost) * 0.1;
 
       const dirFromScroll = boost < -40 ? -1 : 1; /* scrolling up reverses */
       /* gentle: scrolling at most doubles the pace */
@@ -86,21 +96,26 @@ export default function VelocityMarquee({ rows }: { rows: MarqueeRow[] }) {
         const pxDelta = s.base * dirFromScroll * accel * dt;
         /* one copy = 25 xPercent of the 4-copy track */
         s.x -= (pxDelta / s.copyPx) * 25;
-        s.track.style.transform = `translate3d(${wrap(s.x).toFixed(4)}%, 0, 0)`;
+        s.track.style.transform = `translate3d(${wrapRange(-25, 0, s.x).toFixed(4)}%, 0, 0)`;
       });
+
+      rafId = window.requestAnimationFrame(tick);
     };
 
-    let running = false;
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && !running) {
+          if (!measured) {
+            measured = true;
+            measure();
+          }
           lastY = window.scrollY;
           lastT = performance.now();
-          gsap.ticker.add(tick);
           running = true;
+          rafId = window.requestAnimationFrame(tick);
         } else if (!entry.isIntersecting && running) {
-          gsap.ticker.remove(tick);
           running = false;
+          window.cancelAnimationFrame(rafId);
         }
       },
       { rootMargin: "120px" }
@@ -108,7 +123,8 @@ export default function VelocityMarquee({ rows }: { rows: MarqueeRow[] }) {
     io.observe(el);
 
     return () => {
-      if (running) gsap.ticker.remove(tick);
+      running = false;
+      window.cancelAnimationFrame(rafId);
       io.disconnect();
       ro.disconnect();
     };

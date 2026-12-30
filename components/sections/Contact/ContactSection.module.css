@@ -1,0 +1,7 @@
+.formField {
+  color: var(--ink);
+}
+
+.formField::placeholder {
+  color: var(--ink-3);
+}

@@ -1,153 +1,179 @@
-/* ============ DESIGN TOKENS — 01_DESIGN_SYSTEM.md (sampled from Figma) ============ */
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ============ PORTFOLIO V2 DESIGN TOKENS ============ */
 :root {
-  --bg: #ffffff;
-  --ink: #141414;
-  --ink-2: #3c3c42;
-  --ink-3: #66666e;
-  --accent: #ff2e0f;
-  --accent-dark: #e02000;
-  --line: #ededef;
-  --ph: #f2f2f3;
-  --shadow: 0 24px 60px -12px rgba(20, 20, 20, 0.1), 0 4px 16px rgba(20, 20, 20, 0.05);
-  --shadow-lg: 0 48px 110px -20px rgba(20, 20, 20, 0.18), 0 8px 28px rgba(20, 20, 20, 0.07);
+  --bg: #fffaf5;
+  --bg-secondary: #fff3e6;
+  --card: #ffffff;
+  --card-glass: rgba(255, 255, 255, 0.78);
+  --ink: #171717;
+  --ink-2: #404040;
+  --ink-3: #64646c;
+  --accent: #f97316;
+  --accent-dark: #c2410c;
+  --accent-soft: #ffb347;
+  --accent-tint: rgba(249, 115, 22, 0.1);
+  --preview-text: var(--accent-dark);
+  --accent-text: var(--accent-dark);
+  --status-ok: #047857;
+  --status-err: #b91c1c;
+  --line: rgba(23, 23, 23, 0.09);
+  --ph: #f5efe8;
+  --shadow: 0 20px 50px -14px rgba(23, 23, 23, 0.08), 0 4px 16px rgba(23, 23, 23, 0.04);
+  --shadow-lg: 0 36px 90px -20px rgba(23, 23, 23, 0.16), 0 8px 26px rgba(23, 23, 23, 0.06);
+  --grid-dot: rgba(23, 23, 23, 0.085);
   --radius: 22px;
   --max: 1280px;
+  --nav-offset: 96px;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-fast: 200ms;
   --dur-base: 400ms;
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+[data-theme="dark"] {
+  --bg: #090909;
+  --bg-secondary: #141414;
+  --card: #1c1c1c;
+  --card-glass: rgba(28, 28, 28, 0.78);
+  --ink: #f5f5f5;
+  --ink-2: #c8c8d0;
+  --ink-3: #9a9aa6;
+  --accent: #ff7626;
+  --accent-dark: #c2410c;
+  --accent-soft: #ffb347;
+  --accent-tint: rgba(255, 118, 38, 0.14);
+  --preview-text: var(--accent-soft);
+  --accent-text: var(--accent);
+  --status-ok: #6ee7b7;
+  --status-err: #fca5a5;
+  --line: rgba(255, 255, 255, 0.11);
+  --ph: #19191c;
+  --shadow: 0 20px 50px -14px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 40px 100px -20px rgba(0, 0, 0, 0.65), 0 8px 28px rgba(0, 0, 0, 0.35);
+  --grid-dot: rgba(255, 255, 255, 0.08);
 }
 
-html {
-  scroll-behavior: auto; /* Lenis owns scrolling */
+@layer base {
+  html {
+    scroll-behavior: auto; /* Lenis owns scrolling */
+    scrollbar-width: none;
+    overflow-x: clip;
+  }
+
+  section[id],
+  [id] {
+    scroll-margin-top: var(--nav-offset);
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-ui), -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: #fff;
+  }
 }
 
-/* fixed header must never cover the top of a section — this covers native
-   anchor jumps, scrollIntoView and reduced-motion; lib/lenis.ts applies the
-   same offset to the smooth-scrolled path */
-:root {
-  --nav-offset: 104px;
-}
-section[id],
-[id] {
-  scroll-margin-top: var(--nav-offset);
-}
-
-html.lenis,
-html.lenis body {
-  height: auto;
-}
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
-}
-
-/* hide scrollbars everywhere — scrolling stays fully functional (Lenis) */
-html {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
 ::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
 }
 
-body {
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-ui), -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-  /* `clip` rather than `hidden`: both block horizontal scroll, but `hidden`
-     makes body a scroll container and silently disables position:sticky
-     anywhere on the page. Keeping `clip` leaves that door open. */
-  overflow-x: clip;
+html.lenis,
+html.lenis body {
+  height: auto;
 }
 
-img {
-  max-width: 100%;
-  display: block;
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
 }
 
-/* The closing frame: rises over the last sticky scene and covers it, then
-   scrolls on into the footer. Opaque and above the stack so nothing from
-   behind shows through. */
-.finalFrame {
-  position: relative;
-  z-index: 20;
-  background: var(--bg, #fff);
+/* ---------- Shared V2 Glass & Gradient Mesh Primitives ---------- */
+.v2-glass {
+  background: var(--card-glass);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
-button {
-  font: inherit;
-  border: none;
-  background: none;
-  cursor: pointer;
+.v2-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition: transform 0.35s var(--ease-out-expo), border-color 0.25s ease, box-shadow 0.35s ease;
 }
 
-a:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+.v2-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
-::selection {
-  background: var(--accent);
-  color: #fff;
+/* Defer off-screen style/layout computation on lower sections until near viewport */
+.cv-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
 }
 
-footer.finalFrame {
-  background: #161616;
-  color: #fff;
-  padding: clamp(80px, 16vh, 180px) 7vw;
-  text-align: center;
+@keyframes meshDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4vw, 3vh, 0) scale(1.06);
+  }
 }
-footer.finalFrame p {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: #b4b4bc;
+
+@keyframes meshDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4vw, -3vh, 0) scale(1.08);
+  }
 }
-footer.finalFrame h2 {
-  font-size: clamp(44px, 10vw, 155px);
-  letter-spacing: -0.065em;
-  line-height: 1;
-  margin: 4vh 0;
+
+@keyframes haloSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
-footer.finalFrame em {
-  font: italic 1em var(--font-serif);
-  color: #ff654a;
-}
-footer.finalFrame > a {
-  display: inline-block;
-  font-size: clamp(16px, 3vw, 40px);
-  overflow-wrap: anywhere;
-  transition: color 0.25s ease;
-}
-footer.finalFrame nav {
-  display: flex;
-  justify-content: center;
-  gap: 1.5rem 2.2rem;
-  flex-wrap: wrap;
-  margin-top: 3.5rem;
-  font-size: 15px;
-  font-weight: 600;
-  color: #d4d4da;
-}
-footer.finalFrame a:hover {
-  color: #fff;
-  text-decoration: underline;
-  text-underline-offset: 5px;
+
+@media (prefers-reduced-motion: reduce) {
+  body {
+    transition: none;
+  }
 }

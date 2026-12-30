@@ -11,7 +11,7 @@ export type Chapter = {
 export const CHAPTERS: Chapter[] = [
   {
     "id": "intern",
-    "year": "2024",
+    "year": "2025",
     "title": "Web development",
     "place": "ULektz",
     "story": "I built responsive components and connected them to REST APIs for an education platform.",
