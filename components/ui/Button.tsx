@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useRef, type ReactNode, type MouseEventHandler } from "react";
-import { gsap, prefersReducedMotion } from "@/lib/gsap";
+import { prefersReducedMotion } from "@/lib/gsap";
 import styles from "./Button.module.css";
 
 type Props = {
@@ -49,16 +49,14 @@ export default function Button({
     if (!el || !magnetic || prefersReducedMotion()) return;
     if (!window.matchMedia("(pointer: fine)").matches) return;
 
-    const bx = gsap.quickTo(el, "x", { duration: 0.4, ease: "power3.out" });
-    const by = gsap.quickTo(el, "y", { duration: 0.4, ease: "power3.out" });
     const move = (e: MouseEvent) => {
       const r = el.getBoundingClientRect();
-      bx((e.clientX - r.left - r.width / 2) * 0.18);
-      by((e.clientY - r.top - r.height / 2) * 0.26);
+      const x = ((e.clientX - r.left - r.width / 2) * 0.18).toFixed(1);
+      const y = ((e.clientY - r.top - r.height / 2) * 0.26).toFixed(1);
+      el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     };
     const leave = () => {
-      bx(0);
-      by(0);
+      el.style.transform = "";
     };
     el.addEventListener("mousemove", move);
     el.addEventListener("mouseleave", leave);

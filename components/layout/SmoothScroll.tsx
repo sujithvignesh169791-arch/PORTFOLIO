@@ -2,30 +2,46 @@
 
 import { useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import Lenis from "lenis";
-import { gsap, ScrollTrigger, prefersReducedMotion } from "@/lib/gsap";
+import type Lenis from "lenis";
+import { loadGsap, getLoadedScrollTrigger, prefersReducedMotion } from "@/lib/gsap";
 import { setLenis, getLenis, scrollToHash } from "@/lib/lenis";
 
-/* Single rAF loop: Lenis drives ScrollTrigger — 00 §7.3.
-   Also owns in-page anchor scrolling for the whole site, so every link
-   (nav, hero CTAs, footer, and anything we add later) lands below the header. */
+/* Single rAF loop: Lenis drives ScrollTrigger on desktop/fine-pointer devices.
+   Narrow mobile devices rely on native hardware touch momentum and skip eager Lenis/GSAP init. */
 export default function SmoothScroll({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
+    let alive = true;
     let lenis: Lenis | null = null;
     let raf: ((time: number) => void) | null = null;
+    let tickerTimer: number | undefined;
+    let removeTicker: (() => void) | null = null;
 
-    if (!prefersReducedMotion()) {
-      lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 1 });
-      lenis.on("scroll", ScrollTrigger.update);
-      raf = (time: number) => lenis!.raf(time * 1000);
-      gsap.ticker.add(raf);
-      gsap.ticker.lagSmoothing(0);
-      setLenis(lenis);
+    const compactTouch = window.matchMedia(
+      "(max-width: 767px), (hover: none) and (pointer: coarse)"
+    ).matches;
+
+    if (!prefersReducedMotion() && !compactTouch) {
+      const initLenis = async () => {
+        const [{ default: LenisCtor }, { gsap, ScrollTrigger }] = await Promise.all([
+          import("lenis"),
+          loadGsap(),
+        ]);
+        if (!alive) return;
+        lenis = new LenisCtor({ lerp: 0.1, wheelMultiplier: 1 });
+        lenis.on("scroll", ScrollTrigger.update);
+        raf = (time: number) => lenis?.raf(time * 1000);
+        gsap.ticker.add(raf);
+        gsap.ticker.lagSmoothing(0);
+        removeTicker = () => {
+          if (raf) gsap.ticker.remove(raf);
+        };
+        setLenis(lenis);
+      };
+      tickerTimer = window.setTimeout(() => void initLenis(), 60);
     }
 
-    /* delegated: catches every same-page anchor on the site */
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey)
         return;
@@ -38,25 +54,24 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
     document.addEventListener("click", onClick);
 
     return () => {
+      alive = false;
+      window.clearTimeout(tickerTimer);
       document.removeEventListener("click", onClick);
-      if (raf) gsap.ticker.remove(raf);
+      removeTicker?.();
       lenis?.destroy();
       setLenis(null);
     };
   }, []);
 
-  /* Refresh Lenis + ScrollTrigger when navigating between "/" and "/work/[slug]",
-     and honour any hash (e.g. returning to "/#work" from a case study). */
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
+    const timer = window.setTimeout(() => {
       getLenis()?.resize();
-      ScrollTrigger.refresh();
+      getLoadedScrollTrigger()?.refresh();
       if (window.location.hash) {
-        const hash = window.location.hash;
-        setTimeout(() => scrollToHash(hash), 60);
+        scrollToHash(window.location.hash);
       }
-    });
-    return () => cancelAnimationFrame(id);
+    }, 120);
+    return () => window.clearTimeout(timer);
   }, [pathname]);
 
   return <>{children}</>;

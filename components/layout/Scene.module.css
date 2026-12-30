@@ -73,6 +73,17 @@
   }
 }
 
+@media (max-width: 767px) {
+  .keepFrame {
+    position: relative;
+    height: auto;
+    overflow: visible;
+  }
+  .keepRunway {
+    display: none;
+  }
+}
+
 /* ============ REDUCED MOTION ============
    Sections that are scroll-driven fall back to a static, fully-written-out
    layout when motion is reduced — the Journey prints all six chapters, the

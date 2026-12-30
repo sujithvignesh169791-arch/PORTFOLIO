@@ -19,7 +19,10 @@
 
 import { useEffect, useRef } from "react";
 import Image from "next/image";
-import { gsap, ScrollTrigger, EASE } from "@/lib/gsap";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { EASE } from "@/lib/gsap";
+if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 import { getLenis } from "@/lib/lenis";
 import { sceneScrub } from "@/lib/scene";
 import { ROLES } from "@/content/experience";

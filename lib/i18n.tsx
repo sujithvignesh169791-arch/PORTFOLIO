@@ -79,7 +79,7 @@ const strings: Record<string,string>={
   "exp.worked": "What I worked on",
   "exp.impact": "Impact",
   "exp.tools": "Tools & skills",
-  "exp.hint": "ULektz \u00b7 2024",
+  "exp.hint": "ULektz \u00b7 2025",
   "type.Internship": "Internship",
   "type.Hackathon": "Hackathon",
   "type.Freelance": "Freelance",
